@@ -1,6 +1,6 @@
 import React from 'react';
 import { useApp } from '../context/AppContext.jsx';
-import { Sparkles, Globe, ShieldCheck, Mic, MapPin, Lock, Building2, HelpCircle } from 'lucide-react';
+import { Sparkles, Globe, ShieldCheck, Mic, MapPin, Lock, HelpCircle } from 'lucide-react';
 import landingHero from '../assets/landing_hero.jpg';
 
 export default function LandingPage() {
@@ -8,7 +8,7 @@ export default function LandingPage() {
 
   const handleReportClick = (type) => {
     if (!user) {
-      setPage('login');
+      setPage('login', { authMode: 'signin' });
     } else {
       setPage('report', { itemType: type });
     }
@@ -38,7 +38,7 @@ export default function LandingPage() {
             <span style={{ color: 'var(--primary-color)' }}>Return What Belongs.</span>
           </h1>
           <p style={{ fontSize: '1.1rem', color: 'var(--text-medium)', maxWidth: '500px' }}>
-            SmartFind 360 is an AI-powered lost and found network connecting colleges, hotels, stations, and malls. Our intelligent system matches items and helps recover them safely.
+            SmartFind 360 is an intelligent lost-and-found platform where anyone can report lost or found items at any location. Our matching engine connects owners and finders safely.
           </p>
           <div style={{ display: 'flex', gap: '1rem', marginTop: '0.5rem' }}>
             <button 
@@ -128,9 +128,9 @@ export default function LandingPage() {
             <Globe size={24} />
           </div>
           <div>
-            <h3 style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: '0.25rem' }}>Multi-Location Network</h3>
+            <h3 style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: '0.25rem' }}>Location-Aware Search</h3>
             <p style={{ fontSize: '0.875rem', color: 'var(--text-medium)' }}>
-              Search and match across colleges, hotels, transit hubs, and commercial centers to recover items lost in transit between organizations.
+              Pin exact locations anywhere on the interactive map and match items across nearby areas using GPS proximity scoring.
             </p>
           </div>
         </div>
@@ -147,7 +147,7 @@ export default function LandingPage() {
           <div>
             <h3 style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: '0.25rem' }}>Secure Recovery</h3>
             <p style={{ fontSize: '0.875rem', color: 'var(--text-medium)' }}>
-              Locks chat logs behind consent filters, requires ownership questionnaire verification, and features staff-led claim resolutions.
+              Protects user privacy behind contact request approvals, ownership verification questions, and finder-confirmed claim resolutions.
             </p>
           </div>
         </div>
@@ -236,7 +236,7 @@ export default function LandingPage() {
         <div style={{ textAlign: 'center', marginBottom: '3rem' }}>
           <h2 style={{ fontSize: '2.25rem', fontWeight: 800, color: 'var(--primary-color)', marginBottom: '0.5rem' }}>Key Capabilities</h2>
           <p style={{ color: 'var(--text-medium)', fontSize: '1rem', maxWidth: '600px', margin: '0 auto' }}>
-            Designed for secure recovery, semantic calculations, and multi-hub coordination.
+            Designed for secure recovery, smart matching, and privacy-first user-to-user coordination.
           </p>
         </div>
 
@@ -291,42 +291,14 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* ================= ORGANIZATIONS SECTION ================= */}
-      <section id="orgs" style={{ marginTop: '5rem', paddingTop: '2rem', borderTop: '1px solid var(--border-color)' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '3rem', alignItems: 'center' }}>
-          <div>
-            <h2 style={{ fontSize: '2.25rem', fontWeight: 800, color: 'var(--primary-color)', marginBottom: '1.25rem' }}>Multi-Location Network</h2>
-            <p style={{ color: 'var(--text-medium)', fontSize: '0.95rem', lineHeight: 1.6, marginBottom: '1.5rem' }}>
-              SmartFind 360 acts as a federated multi-location network. Organizations (like ABC College Campus, transit terminals, commercial malls, and hospitality centers) can register as network nodes.
-            </p>
-            <p style={{ color: 'var(--text-medium)', fontSize: '0.95rem', lineHeight: 1.6 }}>
-              Organization admins and staff get custom dashboards to track pending claims, assign recovery workers, map spatial hotspots, and review audit history timelines.
-            </p>
-          </div>
-          
-          <div className="card" style={{ padding: '2rem', backgroundColor: 'var(--primary-light)', border: '1px solid var(--accent-color)' }}>
-            <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', marginBottom: '1rem' }}>
-              <Building2 size={24} color="var(--primary-color)" />
-              <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--primary-color)' }}>For Organizations</h3>
-            </div>
-            <ul style={{ paddingLeft: '1.25rem', fontSize: '0.875rem', color: 'var(--text-medium)', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-              <li>🏢 Register and manage custom organizational sub-hubs.</li>
-              <li>👮 Dedicated Staff roles to inspect and resolve match claims.</li>
-              <li>📍 Heatmap analysis tracking lost/found density hotspots.</li>
-              <li>📋 Detailed timeline logs of status updates for audit compliance.</li>
-            </ul>
-          </div>
-        </div>
-      </section>
-
       {/* ================= ABOUT SECTION ================= */}
       <section id="about" style={{ marginTop: '5rem', paddingTop: '2rem', paddingBottom: '3rem', borderTop: '1px solid var(--border-color)', textAlign: 'center' }}>
         <h2 style={{ fontSize: '2.25rem', fontWeight: 800, color: 'var(--primary-color)', marginBottom: '1.25rem' }}>About SmartFind 360</h2>
         <p style={{ color: 'var(--text-medium)', fontSize: '1rem', maxWidth: '700px', margin: '0 auto 2rem auto', lineHeight: 1.6 }}>
-          SmartFind 360 was created with a single vision: to reunite people with their belongings in a secure, efficient, and intelligent way. By mapping organizational hubs and combining semantic matching algorithms with GPS Haversine scoring, we establish a robust lost-and-found safety net for communities.
+          SmartFind 360 was created with a single vision: to reunite people with their belongings in a secure, efficient, and intelligent way. By combining text similarity matching with GPS Haversine distance scoring and privacy-first chat, we connect owners and finders directly.
         </p>
         <span style={{ fontSize: '0.8rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-light)', letterSpacing: '0.05em' }}>
-          🛡️ Safe • Intelligent • Verified • Multi-Hub Recovery
+          🛡️ Safe • Intelligent • Verified • User-to-User Recovery
         </span>
       </section>
     </div>

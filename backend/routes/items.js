@@ -47,7 +47,7 @@ router.post('/', authenticateToken, upload.array('image', 5), (req, res) => {
       organization_id
     } = req.body;
 
-    if (!type || !category || !name || !location_name || !latitude || !longitude || !lost_found_date || !lost_found_time || !organization_id) {
+    if (!type || !category || !name || !location_name || !latitude || !longitude || !lost_found_date || !lost_found_time) {
       return res.status(400).json({ message: 'Missing required report fields.' });
     }
 
@@ -62,7 +62,7 @@ router.post('/', authenticateToken, upload.array('image', 5), (req, res) => {
 
     const newItem = itemsTable.insert({
       reporter_id: req.user.id,
-      organization_id: parseInt(organization_id),
+      organization_id: organization_id ? parseInt(organization_id) : null,
       type,
       category,
       name,
@@ -134,17 +134,14 @@ router.get('/', authenticateToken, (req, res) => {
       );
     }
 
-    // Enrich items with reporter name and organization name
+    // Enrich items with reporter name
     const users = db.table('users');
-    const orgs = db.table('organizations');
 
     const enrichedItems = items.map(item => {
       const reporter = users.findOne({ id: item.reporter_id });
-      const org = orgs.findOne({ id: item.organization_id });
       return {
         ...item,
-        reporter_name: reporter ? reporter.name : 'Unknown User',
-        organization_name: org ? org.name : 'Unknown Organization'
+        reporter_name: reporter ? reporter.name : 'Unknown User'
       };
     });
 
@@ -158,17 +155,7 @@ router.get('/', authenticateToken, (req, res) => {
 router.get('/my', authenticateToken, (req, res) => {
   try {
     const items = db.table('items').find({ reporter_id: req.user.id });
-    const orgs = db.table('organizations');
-    
-    const enrichedItems = items.map(item => {
-      const org = orgs.findOne({ id: item.organization_id });
-      return {
-        ...item,
-        organization_name: org ? org.name : 'Unknown'
-      };
-    });
-    
-    res.json(enrichedItems);
+    res.json(items);
   } catch (err) {
     res.status(500).json({ message: 'Error fetching your reports.', error: err.message });
   }
@@ -185,12 +172,10 @@ router.get('/:id', authenticateToken, (req, res) => {
     }
 
     const reporter = db.table('users').findOne({ id: item.reporter_id });
-    const org = db.table('organizations').findOne({ id: item.organization_id });
 
     res.json({
       ...item,
-      reporter_name: reporter ? reporter.name : 'Unknown User',
-      organization_name: org ? org.name : 'Unknown Organization'
+      reporter_name: reporter ? reporter.name : 'Unknown User'
     });
   } catch (err) {
     res.status(500).json({ message: 'Error fetching item details.', error: err.message });
@@ -237,14 +222,20 @@ router.put('/:id/status', authenticateToken, (req, res) => {
       return res.status(404).json({ message: 'Item not found.' });
     }
 
-    // Role verification logic:
-    // 1. Normal users can only change status of their own items.
-    // 2. Staff/Admins can change status of items filed in their organization.
+    // Users can update their own items, or mark a matched partner's item as returned
     const isOwner = item.reporter_id === req.user.id;
-    const isOrgStaffOrAdmin = ['staff', 'org_admin'].includes(req.user.role) && item.organization_id === req.user.organization_id;
-    const isSuperAdmin = req.user.role === 'super_admin';
+    let isMatchedPartnerForReturn = false;
+    if (!isOwner && status === 'returned') {
+      const matches = db.table('matches').getAll();
+      isMatchedPartnerForReturn = matches.some(m => {
+        if (m.lost_item_id !== id && m.found_item_id !== id) return false;
+        const partnerItemId = m.lost_item_id === id ? m.found_item_id : m.lost_item_id;
+        const partnerItem = itemsTable.findOne({ id: partnerItemId });
+        return partnerItem && partnerItem.reporter_id === req.user.id && ['contact_accepted', 'claimed', 'resolved'].includes(m.status);
+      });
+    }
 
-    if (!isOwner && !isOrgStaffOrAdmin && !isSuperAdmin) {
+    if (!isOwner && !isMatchedPartnerForReturn) {
       return res.status(403).json({ message: 'Forbidden. You do not have permission to modify this item status.' });
     }
 

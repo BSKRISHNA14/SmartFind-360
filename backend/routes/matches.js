@@ -5,56 +5,29 @@ import { calculateMatchScore, getHaversineDistance } from '../utils/matching.js'
 
 const router = express.Router();
 
-// Fetch potential matches for the user or organization
+// Fetch potential matches for the logged-in user
 router.get('/', authenticateToken, (req, res) => {
   try {
     const matchesTable = db.table('matches');
     const itemsTable = db.table('items');
     const usersTable = db.table('users');
-    const orgsTable = db.table('organizations');
 
-    let matches = [];
+    // Users see matches linked to their own reported items
+    const userItems = itemsTable.find({ reporter_id: req.user.id });
+    const userItemIds = userItems.map(item => item.id);
 
-    if (req.user.role === 'user') {
-      // Normal users see matches linked to their own reported items
-      const userItems = itemsTable.find({ reporter_id: req.user.id });
-      const userItemIds = userItems.map(item => item.id);
-
-      matches = matchesTable.getAll().filter(match => 
-        userItemIds.includes(match.lost_item_id) || 
-        userItemIds.includes(match.found_item_id)
-      );
-    } else if (['staff', 'org_admin'].includes(req.user.role)) {
-      // Staff/Admins see all matches associated with items reported in their organization
-      const orgItems = itemsTable.find({ organization_id: req.user.organization_id });
-      const orgItemIds = orgItems.map(item => item.id);
-
-      matches = matchesTable.getAll().filter(match => 
-        orgItemIds.includes(match.lost_item_id) || 
-        orgItemIds.includes(match.found_item_id)
-      );
-    } else {
-      // Super Admin sees all matches
-      matches = matchesTable.getAll();
-    }
+    const matches = matchesTable.getAll().filter(match => 
+      userItemIds.includes(match.lost_item_id) || 
+      userItemIds.includes(match.found_item_id)
+    );
 
     // Enrich match records with item and reporter details
     const enrichedMatches = matches.map(match => {
       const lostItem = itemsTable.findOne({ id: match.lost_item_id });
       const foundItem = itemsTable.findOne({ id: match.found_item_id });
       
-      let lostUser = null;
-      let foundUser = null;
-      let orgName = 'SmartFind Network';
-
-      if (lostItem) {
-        lostUser = usersTable.findOne({ id: lostItem.reporter_id });
-        const org = orgsTable.findOne({ id: lostItem.organization_id });
-        if (org) orgName = org.name;
-      }
-      if (foundItem) {
-        foundUser = usersTable.findOne({ id: foundItem.reporter_id });
-      }
+      const lostUser = lostItem ? usersTable.findOne({ id: lostItem.reporter_id }) : null;
+      const foundUser = foundItem ? usersTable.findOne({ id: foundItem.reporter_id }) : null;
 
       return {
         id: match.id,
@@ -77,8 +50,7 @@ router.get('/', authenticateToken, (req, res) => {
           image_path: lostItem.image_path,
           status: lostItem.status,
           reporter_id: lostItem.reporter_id,
-          reporter_name: lostUser ? lostUser.name : 'Unknown User',
-          organization_name: orgName
+          reporter_name: lostUser ? lostUser.name : 'Unknown User'
         } : null,
         found_item: foundItem ? {
           id: foundItem.id,
@@ -214,17 +186,17 @@ router.post('/report', authenticateToken, (req, res) => {
       return res.status(400).json({ message: 'Report user ID and reason are required.' });
     }
 
-    // Insert alert for Super Admin
+    // Log confirmation notification for the reporting user
     const notifTable = db.table('notifications');
     notifTable.insert({
-      user_id: 1, // Super Admin
+      user_id: req.user.id,
       type: 'claim',
-      title: '🚨 User Report Filed',
-      message: `User ${req.user.name} reported user ID ${report_user_id} for: "${reason}".`,
+      title: '🚨 User Report Submitted',
+      message: `Your report against user ID ${report_user_id} ("${reason}") has been logged.`,
       is_read: 0
     });
 
-    res.json({ message: 'Report submitted successfully to platform admins.' });
+    res.json({ message: 'Report submitted successfully.' });
   } catch (err) {
     res.status(500).json({ message: 'Error filing report.', error: err.message });
   }

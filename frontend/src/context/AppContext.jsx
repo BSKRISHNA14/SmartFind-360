@@ -6,8 +6,7 @@ const AppContext = createContext();
 export function AppProvider({ children }) {
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(null);
-  const [activePage, setActivePage] = useState('landing'); // 'landing' | 'login' | 'dashboard' | 'report' | 'matches' | 'chat' | 'claims' | 'org' | 'super' | 'item-details' | 'claim-details'
-  const [organizations, setOrganizations] = useState([]);
+  const [activePage, setActivePage] = useState('landing'); // 'landing' | 'login' | 'dashboard' | 'report' | 'search' | 'matches' | 'chat' | 'claims'
   const [notifications, setNotifications] = useState([]);
   
   // Navigation tracking parameters
@@ -17,15 +16,11 @@ export function AppProvider({ children }) {
   const [currentItemType, setCurrentItemType] = useState('lost'); // 'lost' | 'found'
   const [authMode, setAuthMode] = useState('signin'); // 'signin' | 'signup'
 
-  // Dynamic role override to test all interfaces on the fly
-  const [simulatedRole, setSimulatedRole] = useState(null);
-
   // Authenticate token on mount
   useEffect(() => {
     if (token) {
       checkAuth();
     }
-    loadOrgs();
   }, [token]);
 
   // Periodically fetch notifications if logged in
@@ -44,15 +39,6 @@ export function AppProvider({ children }) {
     } catch (err) {
       console.error('Session expired or invalid token:', err.message);
       logout();
-    }
-  };
-
-  const loadOrgs = async () => {
-    try {
-      const list = await api.getOrgs();
-      setOrganizations(list);
-    } catch (err) {
-      console.error('Error fetching organizations:', err.message);
     }
   };
 
@@ -79,7 +65,6 @@ export function AppProvider({ children }) {
     localStorage.setItem('smartfind_token', data.token);
     setToken(data.token);
     setUser(data.user);
-    setSimulatedRole(null); // Reset override on fresh login
     setActivePage('dashboard');
   };
 
@@ -88,7 +73,6 @@ export function AppProvider({ children }) {
     localStorage.setItem('smartfind_token', data.token);
     setToken(data.token);
     setUser(data.user);
-    setSimulatedRole(null);
     setActivePage('dashboard');
   };
 
@@ -96,7 +80,6 @@ export function AppProvider({ children }) {
     localStorage.removeItem('smartfind_token');
     setToken(null);
     setUser(null);
-    setSimulatedRole(null);
     setActivePage('landing');
   };
 
@@ -109,29 +92,12 @@ export function AppProvider({ children }) {
     if (params.authMode) setAuthMode(params.authMode);
   };
 
-  // Get active role (either real or simulated)
-  const getActiveRole = () => {
-    if (simulatedRole) return simulatedRole;
-    return user ? user.role : null;
-  };
-
-  // Get active organization ID (simulated or real)
-  const getActiveOrgId = () => {
-    if (simulatedRole) {
-      // Return predefined org IDs based on role
-      if (simulatedRole === 'super_admin') return null;
-      return 1; // Default to ABC College (ID 1) for simulation
-    }
-    return user ? user.organization_id : null;
-  };
-
   return (
     <AppContext.Provider
       value={{
         user,
         token,
         activePage,
-        organizations,
         notifications,
         currentItemId,
         currentMatchId,
@@ -139,16 +105,12 @@ export function AppProvider({ children }) {
         currentItemType,
         authMode,
         setAuthMode,
-        simulatedRole,
         login,
         register,
         logout,
         setPage,
         fetchNotifications,
-        markNotifRead,
-        getActiveRole,
-        getActiveOrgId,
-        setSimulatedRole
+        markNotifRead
       }}
     >
       {children}

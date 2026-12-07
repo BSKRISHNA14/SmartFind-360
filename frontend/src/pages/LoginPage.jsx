@@ -271,34 +271,27 @@ export default function LoginPage() {
             <Info size={14} />
             <span>Developer Quick Login</span>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.5rem' }}>
             <button 
               onClick={() => handleQuickLogin('krishna@smartfind360.com', 'password123')}
               className="btn btn-outline" 
-              style={{ fontSize: '0.75rem', padding: '0.4rem', justifyContent: 'flex-start' }}
+              style={{ fontSize: '0.75rem', padding: '0.45rem', justifyContent: 'center' }}
             >
-              👤 User: Krishna
+              👤 Krishna
             </button>
             <button 
-              onClick={() => handleQuickLogin('sharma.admin@abccollege.edu', 'password123')}
+              onClick={() => handleQuickLogin('rahul@smartfind360.com', 'password123')}
               className="btn btn-outline" 
-              style={{ fontSize: '0.75rem', padding: '0.4rem', justifyContent: 'flex-start' }}
+              style={{ fontSize: '0.75rem', padding: '0.45rem', justifyContent: 'center' }}
             >
-              🏢 Admin: Prof. Sharma
+              👤 Rahul
             </button>
             <button 
-              onClick={() => handleQuickLogin('kumar.staff@abccollege.edu', 'password123')}
+              onClick={() => handleQuickLogin('suman@smartfind360.com', 'password123')}
               className="btn btn-outline" 
-              style={{ fontSize: '0.75rem', padding: '0.4rem', justifyContent: 'flex-start' }}
+              style={{ fontSize: '0.75rem', padding: '0.45rem', justifyContent: 'center' }}
             >
-              👮 Staff: Security Kumar
-            </button>
-            <button 
-              onClick={() => handleQuickLogin('admin@smartfind360.com', 'password123')}
-              className="btn btn-outline" 
-              style={{ fontSize: '0.75rem', padding: '0.4rem', justifyContent: 'flex-start' }}
-            >
-              ⚙️ Super Admin
+              👤 Suman
             </button>
           </div>
         </div>

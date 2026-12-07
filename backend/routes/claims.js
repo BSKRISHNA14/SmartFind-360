@@ -1,6 +1,6 @@
 import express from 'express';
 import db from '../db.js';
-import { authenticateToken, requireRole } from '../middleware/auth.js';
+import { authenticateToken } from '../middleware/auth.js';
 
 const router = express.Router();
 
@@ -78,28 +78,16 @@ router.post('/', authenticateToken, (req, res) => {
       remarks: 'Claim submitted. Under review by staff.'
     });
 
-    // Send notifications to finder (if it is a user) and organization staff/admin
+    // Notify finder (the user who reported the found item)
     if (foundItem.reporter_id) {
       db.table('notifications').insert({
         user_id: foundItem.reporter_id,
         type: 'claim',
         title: '📋 Claim Filed on Found Item',
-        message: `A user has claimed ownership of the "${foundItem.name}" you found.`,
+        message: `A user has claimed ownership of the "${foundItem.name}" you found. Review it under Claims & Approvals.`,
         is_read: 0
       });
     }
-
-    // Alert organization staff if item belongs to an organization
-    const staffMembers = db.table('users').find({ organization_id: foundItem.organization_id, role: 'staff' });
-    staffMembers.forEach(staff => {
-      db.table('notifications').insert({
-        user_id: staff.id,
-        type: 'claim',
-        title: '📋 New Claim Requires Review',
-        message: `Claim filed for "${foundItem.name}" (ID ${foundItem.id}) reported in your organization.`,
-        is_read: 0
-      });
-    });
 
     res.status(201).json(newClaim);
   } catch (err) {
@@ -107,7 +95,7 @@ router.post('/', authenticateToken, (req, res) => {
   }
 });
 
-// Fetch claims list based on role
+// Fetch claims for the logged-in user (both submitted claims and incoming claims on found items)
 router.get('/', authenticateToken, (req, res) => {
   try {
     const claimsTable = db.table('claims');
@@ -115,45 +103,37 @@ router.get('/', authenticateToken, (req, res) => {
     const itemsTable = db.table('items');
     const usersTable = db.table('users');
 
-    let claims = [];
+    const allClaims = claimsTable.getAll();
 
-    if (req.user.role === 'user') {
-      claims = claimsTable.find({ claimant_id: req.user.id });
-    } else if (['staff', 'org_admin'].includes(req.user.role)) {
-      // Find found items reported in their organization
-      const orgItems = itemsTable.find({ organization_id: req.user.organization_id, type: 'found' });
-      const orgItemIds = orgItems.map(item => item.id);
-      
-      const orgMatches = matchesTable.getAll().filter(m => orgItemIds.includes(m.found_item_id));
-      const orgMatchIds = orgMatches.map(m => m.id);
-
-      claims = claimsTable.getAll().filter(c => orgMatchIds.includes(c.match_id));
-    } else {
-      // Super Admin sees all
-      claims = claimsTable.getAll();
-    }
-
-    const enrichedClaims = claims.map(claim => {
+    const enrichedClaims = allClaims.reduce((acc, claim) => {
       const match = matchesTable.findOne({ id: claim.match_id });
+      if (!match) return acc;
+
+      const lostItem = itemsTable.findOne({ id: match.lost_item_id });
+      const foundItem = itemsTable.findOne({ id: match.found_item_id });
+
+      const isClaimant = claim.claimant_id === req.user.id;
+      const isFinder = foundItem && foundItem.reporter_id === req.user.id;
+
+      if (!isClaimant && !isFinder) return acc;
+
       const claimant = usersTable.findOne({ id: claim.claimant_id });
-      
-      let lostItem = null;
-      let foundItem = null;
+      const finder = foundItem ? usersTable.findOne({ id: foundItem.reporter_id }) : null;
 
-      if (match) {
-        lostItem = itemsTable.findOne({ id: match.lost_item_id });
-        foundItem = itemsTable.findOne({ id: match.found_item_id });
-      }
-
-      return {
+      acc.push({
         ...claim,
+        claim_role: isClaimant ? 'claimant' : 'finder',
         claimant_name: claimant ? claimant.name : 'Unknown User',
+        finder_name: finder ? finder.name : 'Unknown User',
         lost_item_name: lostItem ? lostItem.name : 'Unknown Lost Item',
         found_item_name: foundItem ? foundItem.name : 'Unknown Found Item',
         lost_item_id: lostItem ? lostItem.id : null,
-        found_item_id: foundItem ? foundItem.id : null
-      };
-    });
+        found_item_id: foundItem ? foundItem.id : null,
+        lost_item_status: lostItem ? lostItem.status : null,
+        found_item_status: foundItem ? foundItem.status : null
+      });
+      return acc;
+    }, []);
 
     res.json(enrichedClaims);
   } catch (err) {
@@ -191,8 +171,8 @@ router.get('/:id', authenticateToken, (req, res) => {
   }
 });
 
-// Verify Claim (Approved / Rejected) by Staff or Admin
-router.post('/:id/verify', authenticateToken, requireRole(['staff', 'org_admin', 'super_admin']), (req, res) => {
+// Verify Claim (Approved / Rejected) by the Finder of the item
+router.post('/:id/verify', authenticateToken, (req, res) => {
   try {
     const id = parseInt(req.params.id);
     const { status, rejection_reason } = req.body; // status: 'approved' or 'rejected'
@@ -219,12 +199,10 @@ router.post('/:id/verify', authenticateToken, requireRole(['staff', 'org_admin',
     const lostItem = itemsTable.findOne({ id: match.lost_item_id });
     const foundItem = itemsTable.findOne({ id: match.found_item_id });
 
-    // Authorization verification: staff must belong to organization of found item
-    const isSuperAdmin = req.user.role === 'super_admin';
-    const isOrgStaffOrAdmin = foundItem && foundItem.organization_id === req.user.organization_id;
-
-    if (!isSuperAdmin && !isOrgStaffOrAdmin) {
-      return res.status(403).json({ message: 'Forbidden. You do not have permissions to review this claim.' });
+    // Only the finder who reported the found item can approve or reject the claim
+    const isFinder = foundItem && foundItem.reporter_id === req.user.id;
+    if (!isFinder) {
+      return res.status(403).json({ message: 'Forbidden. Only the finder of this item can review this claim.' });
     }
 
     // Update claim status with auditing
@@ -249,14 +227,14 @@ router.post('/:id/verify', authenticateToken, requireRole(['staff', 'org_admin',
         changed_by: req.user.id,
         old_status: 'claim_submitted',
         new_status: 'verified',
-        remarks: `Claim approved by staff (${req.user.name}). Ownership verified.`
+        remarks: `Claim approved by finder (${req.user.name}). Ownership verified.`
       });
       historyTable.insert({
         item_id: foundItem.id,
         changed_by: req.user.id,
         old_status: 'claim_submitted',
         new_status: 'verified',
-        remarks: `Claim approved by staff (${req.user.name}). Ownership verified.`
+        remarks: `Claim approved by finder (${req.user.name}). Ownership verified.`
       });
 
       // 4. Notify Claimant

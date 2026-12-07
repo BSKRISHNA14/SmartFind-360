@@ -7,7 +7,7 @@ import backpackBlue from '../assets/backpack_blue.jpg';
 import backpackBlack from '../assets/backpack_black.jpg';
 
 export default function ReportItem() {
-  const { user, organizations, currentItemType, setPage } = useApp();
+  const { currentItemType, setPage } = useApp();
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
 
@@ -27,7 +27,6 @@ export default function ReportItem() {
   const [longitude, setLongitude] = useState(77.5946);
   const [lostFoundDate, setLostFoundDate] = useState(new Date().toISOString().split('T')[0]);
   const [lostFoundTime, setLostFoundTime] = useState('16:00');
-  const [orgId, setOrgId] = useState(organizations[0]?.id || '1');
 
   // Speech Recognition States
   const [isListening, setIsListening] = useState(false);
@@ -168,7 +167,6 @@ export default function ReportItem() {
       formData.append('longitude', longitude);
       formData.append('lost_found_date', lostFoundDate);
       formData.append('lost_found_time', lostFoundTime);
-      formData.append('organization_id', orgId);
       
       imageFiles.forEach(file => {
         formData.append('image', file);
@@ -527,26 +525,16 @@ export default function ReportItem() {
           <div>
             <h2 style={{ marginBottom: '1rem' }}>Step 3: Location, Time & Map</h2>
             
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-              <div className="form-group">
-                <label className="form-label">Reporting Organization *</label>
-                <select className="form-select" value={orgId} onChange={(e) => setOrgId(e.target.value)}>
-                  {organizations.map(org => (
-                    <option key={org.id} value={org.id}>{org.name}</option>
-                  ))}
-                </select>
-              </div>
-              <div className="form-group">
-                <label className="form-label">Specific Location Name *</label>
-                <input 
-                  type="text" 
-                  className="form-input" 
-                  placeholder="e.g., Library Second Floor" 
-                  value={locationName}
-                  onChange={(e) => setLocationName(e.target.value)}
-                  required
-                />
-              </div>
+            <div className="form-group">
+              <label className="form-label">Location Name *</label>
+              <input 
+                type="text" 
+                className="form-input" 
+                placeholder="e.g., Central Park Gate, Metro Station, Library 2nd Floor" 
+                value={locationName}
+                onChange={(e) => setLocationName(e.target.value)}
+                required
+              />
             </div>
 
             {/* Leaflet picker map component */}
@@ -628,8 +616,8 @@ export default function ReportItem() {
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', borderBottom: '1px solid var(--border-color)', paddingBottom: '0.75rem' }}>
-                <span style={{ fontWeight: 700, color: 'var(--text-medium)' }}>Location Details:</span>
-                <span>{locationName} (at {organizations.find(o => o.id === parseInt(orgId))?.name})</span>
+                <span style={{ fontWeight: 700, color: 'var(--text-medium)' }}>Location:</span>
+                <span>{locationName}</span>
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', borderBottom: '1px solid var(--border-color)', paddingBottom: '0.75rem' }}>

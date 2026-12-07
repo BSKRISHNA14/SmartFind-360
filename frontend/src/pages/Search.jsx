@@ -1,16 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { useApp } from '../context/AppContext.jsx';
 import { api } from '../utils/api.js';
-import { Search as SearchIcon, Filter, Clock, Eye, AlertCircle } from 'lucide-react';
+import { Search as SearchIcon, Clock } from 'lucide-react';
 
 export default function Search() {
-  const { organizations, setPage } = useApp();
-
   // Filter States
   const [keyword, setKeyword] = useState('');
   const [type, setType] = useState(''); // 'lost' | 'found' | ''
   const [category, setCategory] = useState('');
-  const [orgId, setOrgId] = useState('');
   const [status, setStatus] = useState('');
   
   const [items, setItems] = useState([]);
@@ -23,7 +19,7 @@ export default function Search() {
 
   useEffect(() => {
     loadItems();
-  }, [type, category, orgId, status]);
+  }, [type, category, status]);
 
   const loadItems = async () => {
     setLoading(true);
@@ -31,7 +27,6 @@ export default function Search() {
       const params = {};
       if (type) params.type = type;
       if (category) params.category = category;
-      if (orgId) params.organization_id = orgId;
       if (status) params.status = status;
       if (keyword) params.keyword = keyword;
 
@@ -69,7 +64,7 @@ export default function Search() {
       <div>
         <h1>Search & Filter Database</h1>
         <p style={{ color: 'var(--text-medium)', fontSize: '0.95rem' }}>
-          Manually inspect active lost & found records filed across the partner organization network.
+          Search active lost &amp; found reports by keyword, category, type, or status.
         </p>
       </div>
 
@@ -118,16 +113,6 @@ export default function Search() {
                 <option value="Wallets">Wallets & Purses</option>
                 <option value="Keys">Keys</option>
                 <option value="Clothing">Clothing</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="form-label" style={{ fontSize: '0.75rem', marginBottom: '0.25rem' }}>Organization Node</label>
-              <select className="form-select" value={orgId} onChange={(e) => setOrgId(e.target.value)}>
-                <option value="">All Organizations</option>
-                {organizations.map(org => (
-                  <option key={org.id} value={org.id}>{org.name}</option>
-                ))}
               </select>
             </div>
 
@@ -181,7 +166,7 @@ export default function Search() {
                 <div style={{ fontSize: '0.75rem', color: 'var(--text-medium)', display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.25rem' }}>
                   <span>📍 {item.location_name}</span>
                   <span>•</span>
-                  <span>🏢 {item.organization_name}</span>
+                  <span>👤 {item.reporter_name}</span>
                 </div>
 
                 <p style={{ fontSize: '0.8rem', color: 'var(--text-medium)', marginTop: '0.5rem', fontStyle: 'italic' }}>
@@ -278,7 +263,7 @@ export default function Search() {
                         {log.remarks}
                       </div>
                       <div style={{ fontSize: '0.65rem', color: 'var(--text-light)' }}>
-                        Updated by: {log.changed_by_name} ({log.changed_by_role})
+                        Updated by: {log.changed_by_name}
                       </div>
                     </div>
                   </div>

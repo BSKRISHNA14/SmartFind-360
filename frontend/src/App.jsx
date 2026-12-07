@@ -13,8 +13,7 @@ import Dashboard from './pages/Dashboard.jsx';
 import ReportItem from './pages/ReportItem.jsx';
 import MatchesList from './pages/MatchesList.jsx';
 import ChatPage from './pages/ChatPage.jsx';
-import OrgDashboard from './pages/OrgDashboard.jsx';
-import SuperAdminDashboard from './pages/SuperAdminDashboard.jsx';
+import ClaimsPage from './pages/ClaimsPage.jsx';
 import Search from './pages/Search.jsx';
 
 export default function App() {
@@ -36,12 +35,8 @@ export default function App() {
         return <MatchesList />;
       case 'chat':
         return <ChatPage />;
-      case 'org':
-        return <OrgDashboard />;
-      case 'super':
-        return <SuperAdminDashboard />;
-      case 'staff-management':
-        return <OrgDashboard />; // Renders OrgDashboard directly showing staff table
+      case 'claims':
+        return <ClaimsPage />;
       default:
         return <Dashboard />;
     }

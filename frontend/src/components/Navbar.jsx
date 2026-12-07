@@ -8,8 +8,6 @@ export default function Navbar() {
     logout, 
     notifications, 
     markNotifRead, 
-    simulatedRole, 
-    setSimulatedRole, 
     setPage,
     activePage
   } = useApp();
@@ -28,11 +26,6 @@ export default function Navbar() {
     } else if (notif.type === 'claim') {
       setPage('claims');
     }
-  };
-
-  const handleRoleChange = (e) => {
-    const roleVal = e.target.value;
-    setSimulatedRole(roleVal === 'real' ? null : roleVal);
   };
 
   return (
@@ -76,7 +69,6 @@ export default function Navbar() {
           <a href="#" onClick={(e) => { e.preventDefault(); setPage('landing'); }} style={{ color: activePage === 'landing' ? 'var(--primary-color)' : 'var(--text-medium)', textDecoration: 'none', fontWeight: activePage === 'landing' ? 700 : 500 }}>Home</a>
           <a href="#how" style={{ color: 'var(--text-medium)', textDecoration: 'none', transition: 'var(--transition-fast)' }} className="hover-link">How It Works</a>
           <a href="#features" style={{ color: 'var(--text-medium)', textDecoration: 'none', transition: 'var(--transition-fast)' }} className="hover-link">Features</a>
-          <a href="#orgs" style={{ color: 'var(--text-medium)', textDecoration: 'none', transition: 'var(--transition-fast)' }} className="hover-link">Organizations</a>
           <a href="#about" style={{ color: 'var(--text-medium)', textDecoration: 'none', transition: 'var(--transition-fast)' }} className="hover-link">About Us</a>
         </nav>
       )}
@@ -191,7 +183,7 @@ export default function Navbar() {
               <div style={{ fontSize: '0.85rem' }}>
                 <div style={{ fontWeight: 700 }}>{user.name}</div>
                 <div style={{ fontSize: '0.7rem', color: 'var(--text-light)' }}>
-                  {simulatedRole ? `Simulated ${simulatedRole.toUpperCase()}` : user.role.toUpperCase()}
+                  Member
                 </div>
               </div>
             </div>

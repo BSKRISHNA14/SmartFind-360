@@ -1,67 +1,41 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext.jsx';
 import { api } from '../utils/api.js';
-import { Plus, Bell, MessageSquare, ArrowRight, ShieldCheck, MapPin, BadgePercent, Clock } from 'lucide-react';
+import { Plus, ArrowRight } from 'lucide-react';
 import backpackBlue from '../assets/backpack_blue.jpg';
 import backpackBlack from '../assets/backpack_black.jpg';
 import verifiedShield from '../assets/verified_shield.jpg';
 
 export default function Dashboard() {
-  const { user, getActiveRole, getActiveOrgId, setPage, notifications, markNotifRead } = useApp();
-  const role = getActiveRole();
-  const orgId = getActiveOrgId();
+  const { user, setPage, notifications, markNotifRead } = useApp();
 
   // Stats States
   const [userStats, setUserStats] = useState({ lost: 0, found: 0, matches: 0, claims: 0 });
-  const [orgStats, setOrgStats] = useState({ lost_count: 0, found_count: 0, potential_matches_count: 0, pending_claims_count: 0, returned_count: 0, recovery_rate: 0 });
-  const [superStats, setSuperStats] = useState({ users: 0, orgs: 0, items: 0, matches: 0 });
-  
   const [recentItems, setRecentItems] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     loadDashboardData();
-  }, [role, orgId]);
+  }, []);
 
   const loadDashboardData = async () => {
     setLoading(true);
     try {
-      if (role === 'user') {
-        const myItems = await api.getMyItems();
-        const lost = myItems.filter(i => i.type === 'lost').length;
-        const found = myItems.filter(i => i.type === 'found').length;
-        
-        const matches = await api.getMatches();
-        const claims = await api.getClaims();
+      const myItems = await api.getMyItems();
+      const lost = myItems.filter(i => i.type === 'lost').length;
+      const found = myItems.filter(i => i.type === 'found').length;
+      
+      const matches = await api.getMatches();
+      const claims = await api.getClaims();
 
-        setUserStats({
-          lost,
-          found,
-          matches: matches.length,
-          claims: claims.length
-        });
+      setUserStats({
+        lost,
+        found,
+        matches: matches.length,
+        claims: claims.length
+      });
 
-        // Set recent items list
-        setRecentItems(myItems.slice(0, 5));
-      } else if (['staff', 'org_admin'].includes(role) && orgId) {
-        const stats = await api.getOrgStats(orgId);
-        setOrgStats(stats);
-        
-        // Fetch all items belonging to organization
-        const items = await api.getItems({ organization_id: orgId });
-        setRecentItems(items.slice(0, 5));
-      } else if (role === 'super_admin') {
-        const orgs = await api.getOrgs();
-        const allItems = await api.getItems();
-        
-        setSuperStats({
-          users: 8, // Seed user count
-          orgs: orgs.length,
-          items: allItems.length,
-          matches: 1
-        });
-        setRecentItems(allItems.slice(0, 5));
-      }
+      setRecentItems(myItems.slice(0, 5));
     } catch (err) {
       console.error('Error loading dashboard stats:', err);
     } finally {
@@ -91,148 +65,67 @@ export default function Dashboard() {
         <div>
           <h1 style={{ marginBottom: '0.25rem' }}>Welcome back, {user?.name.split(' ')[0]} 👋</h1>
           <p style={{ color: 'var(--text-medium)', fontSize: '0.95rem' }}>
-            {role === 'user' ? "Here's what's happening with your lost & found reports." : "Here's the summary of cases reported in your organization."}
+            Here&apos;s what&apos;s happening with your lost &amp; found reports.
           </p>
         </div>
         
-        {role === 'user' && (
-          <div style={{ display: 'flex', gap: '0.75rem' }}>
-            <button onClick={() => handleCreateReport('lost')} className="btn btn-primary" style={{ borderRadius: '8px' }}>
-              <Plus size={16} /> Report Lost
-            </button>
-            <button onClick={() => handleCreateReport('found')} className="btn btn-outline" style={{ borderRadius: '8px', border: '1px solid var(--border-color)' }}>
-              <Plus size={16} /> Report Found
-            </button>
-          </div>
-        )}
+        <div style={{ display: 'flex', gap: '0.75rem' }}>
+          <button onClick={() => handleCreateReport('lost')} className="btn btn-primary" style={{ borderRadius: '8px' }}>
+            <Plus size={16} /> Report Lost
+          </button>
+          <button onClick={() => handleCreateReport('found')} className="btn btn-outline" style={{ borderRadius: '8px', border: '1px solid var(--border-color)' }}>
+            <Plus size={16} /> Report Found
+          </button>
+        </div>
       </div>
 
       {/* ================= USER METRICS PANEL ================= */}
-      {role === 'user' && (
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-          gap: '1.5rem',
-          marginBottom: '2rem'
-        }}>
-          <div className="card" onClick={() => setPage('search', { type: 'lost' })} style={{ cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div>
-              <div style={{ fontSize: '2.25rem', fontWeight: 800 }}>{userStats.lost}</div>
-              <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-medium)' }}>My Lost Reports</div>
-            </div>
-            <div style={{ width: '48px', height: '48px', borderRadius: '10px', overflow: 'hidden', border: '1px solid var(--border-color)' }}>
-              <img src={backpackBlue} alt="Lost" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-            </div>
+      <div style={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+        gap: '1.5rem',
+        marginBottom: '2rem'
+      }}>
+        <div className="card" onClick={() => setPage('search')} style={{ cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div>
+            <div style={{ fontSize: '2.25rem', fontWeight: 800 }}>{userStats.lost}</div>
+            <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-medium)' }}>My Lost Reports</div>
           </div>
-          
-          <div className="card" onClick={() => setPage('search', { type: 'found' })} style={{ cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div>
-              <div style={{ fontSize: '2.25rem', fontWeight: 800 }}>{userStats.found}</div>
-              <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-medium)' }}>My Found Reports</div>
-            </div>
-            <div style={{ width: '48px', height: '48px', borderRadius: '10px', overflow: 'hidden', border: '1px solid var(--border-color)' }}>
-              <img src={backpackBlack} alt="Found" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-            </div>
-          </div>
-
-          <div className="card" onClick={() => setPage('matches')} style={{ cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div>
-              <div style={{ fontSize: '2.25rem', fontWeight: 800, color: 'var(--primary-color)' }}>{userStats.matches}</div>
-              <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-medium)' }}>Potential Matches</div>
-            </div>
-            <div style={{ width: '48px', height: '48px', borderRadius: '10px', overflow: 'hidden', border: '1px solid var(--border-color)' }}>
-              <img src={backpackBlue} alt="Matches" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-            </div>
-          </div>
-
-          <div className="card" onClick={() => setPage('claims')} style={{ cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div>
-              <div style={{ fontSize: '2.25rem', fontWeight: 800 }}>{userStats.claims}</div>
-              <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-medium)' }}>Pending Claims</div>
-            </div>
-            <div style={{ width: '48px', height: '48px', borderRadius: '10px', overflow: 'hidden', border: '1px solid var(--border-color)' }}>
-              <img src={verifiedShield} alt="Claims" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-            </div>
+          <div style={{ width: '48px', height: '48px', borderRadius: '10px', overflow: 'hidden', border: '1px solid var(--border-color)' }}>
+            <img src={backpackBlue} alt="Lost" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
           </div>
         </div>
-      )}
-
-      {/* ================= STAFF/ADMIN METRICS PANEL ================= */}
-      {['staff', 'org_admin'].includes(role) && (
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-          gap: '1.5rem',
-          marginBottom: '2rem'
-        }}>
-          <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div>
-              <div style={{ fontSize: '2.25rem', fontWeight: 800 }}>{orgStats.lost_count}</div>
-              <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-medium)' }}>Lost Reports</div>
-            </div>
-            <div style={{ width: '48px', height: '48px', borderRadius: '10px', overflow: 'hidden', border: '1px solid var(--border-color)' }}>
-              <img src={backpackBlue} alt="Lost" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-            </div>
+        
+        <div className="card" onClick={() => setPage('search')} style={{ cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div>
+            <div style={{ fontSize: '2.25rem', fontWeight: 800 }}>{userStats.found}</div>
+            <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-medium)' }}>My Found Reports</div>
           </div>
-          
-          <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div>
-              <div style={{ fontSize: '2.25rem', fontWeight: 800 }}>{orgStats.found_count}</div>
-              <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-medium)' }}>Found Reports</div>
-            </div>
-            <div style={{ width: '48px', height: '48px', borderRadius: '10px', overflow: 'hidden', border: '1px solid var(--border-color)' }}>
-              <img src={backpackBlack} alt="Found" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-            </div>
-          </div>
-
-          <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div>
-              <div style={{ fontSize: '2.25rem', fontWeight: 800, color: 'var(--primary-color)' }}>{orgStats.potential_matches_count}</div>
-              <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-medium)' }}>Active Matches</div>
-            </div>
-            <div style={{ width: '48px', height: '48px', borderRadius: '10px', overflow: 'hidden', border: '1px solid var(--border-color)' }}>
-              <img src={backpackBlue} alt="Matches" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-            </div>
-          </div>
-
-          <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div>
-              <div style={{ fontSize: '2.25rem', fontWeight: 800, color: 'var(--success-color)' }}>{orgStats.recovery_rate}%</div>
-              <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-medium)' }}>Recovery Rate</div>
-            </div>
-            <div style={{ width: '48px', height: '48px', borderRadius: '10px', overflow: 'hidden', border: '1px solid var(--border-color)' }}>
-              <img src={verifiedShield} alt="Recovery" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-            </div>
+          <div style={{ width: '48px', height: '48px', borderRadius: '10px', overflow: 'hidden', border: '1px solid var(--border-color)' }}>
+            <img src={backpackBlack} alt="Found" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
           </div>
         </div>
-      )}
 
-      {/* ================= SUPER ADMIN METRICS PANEL ================= */}
-      {role === 'super_admin' && (
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-          gap: '1.5rem',
-          marginBottom: '2rem'
-        }}>
-          <div className="card">
-            <div style={{ fontSize: '2.25rem', fontWeight: 800 }}>{superStats.orgs}</div>
-            <div style={{ fontSize: 0.85 + 'rem', color: 'var(--text-medium)' }}>Registered Organizations</div>
+        <div className="card" onClick={() => setPage('matches')} style={{ cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div>
+            <div style={{ fontSize: '2.25rem', fontWeight: 800, color: 'var(--primary-color)' }}>{userStats.matches}</div>
+            <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-medium)' }}>Potential Matches</div>
           </div>
-          <div className="card">
-            <div style={{ fontSize: '2.25rem', fontWeight: 800 }}>{superStats.users}</div>
-            <div style={{ fontSize: 0.85 + 'rem', color: 'var(--text-medium)' }}>Total Registered Users</div>
-          </div>
-          <div className="card">
-            <div style={{ fontSize: '2.25rem', fontWeight: 800 }}>{superStats.items}</div>
-            <div style={{ fontSize: 0.85 + 'rem', color: 'var(--text-medium)' }}>Total Reports Handled</div>
-          </div>
-          <div className="card">
-            <div style={{ fontSize: '2.25rem', fontWeight: 800 }}>{superStats.matches}</div>
-            <div style={{ fontSize: 0.85 + 'rem', color: 'var(--text-medium)' }}>Active Network Matches</div>
+          <div style={{ width: '48px', height: '48px', borderRadius: '10px', overflow: 'hidden', border: '1px solid var(--border-color)' }}>
+            <img src={backpackBlue} alt="Matches" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
           </div>
         </div>
-      )}
+
+        <div className="card" onClick={() => setPage('claims')} style={{ cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div>
+            <div style={{ fontSize: '2.25rem', fontWeight: 800 }}>{userStats.claims}</div>
+            <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-medium)' }}>Claims &amp; Approvals</div>
+          </div>
+          <div style={{ width: '48px', height: '48px', borderRadius: '10px', overflow: 'hidden', border: '1px solid var(--border-color)' }}>
+            <img src={verifiedShield} alt="Claims" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+          </div>
+        </div>
+      </div>
 
       {/* Main Grid: Activity & Notifications */}
       <div style={{

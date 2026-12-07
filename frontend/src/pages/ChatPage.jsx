@@ -85,6 +85,7 @@ export default function ChatPage() {
     setSelectedChat(chat);
     setVerificationAnswer('');
     setVerificationSuccess(chat.status === 'resolved');
+    setClaimSubmitted(chat.status === 'claimed');
     setVerificationError('');
   };
 
@@ -152,22 +153,10 @@ export default function ChatPage() {
 
     if (matchesKeywords) {
       try {
-        // Post claim to backend
-        await api.submitClaim(selectedChat.id, 'Self-verified in-app chat verification.', [
+        await api.submitClaim(selectedChat.id, 'Submitted via in-app chat ownership verification.', [
           { question: 'Ownership validation description check', answer: verificationAnswer }
         ]);
-        
-        // Retrieve claims list to find this claim
-        const claims = await api.getClaims();
-        const activeClaim = claims.find(c => c.match_id === selectedChat.id);
-        
-        if (activeClaim) {
-          // As staff/admin auto-approver for mock purposes, or show verification verified screen
-          // We approve it to trigger the final success screen
-          await api.verifyClaim(activeClaim.id, 'approved', 'Verified matches in chat.');
-        }
-
-        setVerificationSuccess(true);
+        setClaimSubmitted(true);
       } catch (err) {
         setVerificationError('Error submitting claim: ' + err.message);
       }
@@ -392,10 +381,10 @@ export default function ChatPage() {
             </div>
 
             {/* ================= OWNERSHIP VERIFICATION WIDGET (Frame 12/22) ================= */}
-            {selectedChat.status !== 'resolved' && (
+            {!(selectedChat.lost_item?.status === 'returned' && selectedChat.found_item?.status === 'returned') && (
               <div className="card" style={{ border: '1px solid var(--border-color)', backgroundColor: 'white' }}>
                 
-                {verificationSuccess ? (
+                {(verificationSuccess || selectedChat.status === 'resolved') ? (
                   /* Frame 12: Ownership Verified Success badge */
                   <div style={{
                     display: 'flex',
@@ -421,7 +410,7 @@ export default function ChatPage() {
                     <div>
                       <h2 style={{ color: 'var(--success-color)', marginBottom: '0.25rem' }}>Ownership Verified! 🎉</h2>
                       <p style={{ fontSize: '0.85rem', color: 'var(--text-medium)', maxWidth: '400px' }}>
-                        Congratulations! The verification answers matched the original lost report details.
+                        The finder approved the ownership claim. You can mark both items as returned once the handoff is complete.
                       </p>
                     </div>
                     <button 
@@ -432,20 +421,32 @@ export default function ChatPage() {
                       Mark as Returned
                     </button>
                   </div>
-                ) : (
-                  /* Verification Questionnaire Prompt */
+                ) : (claimSubmitted || selectedChat.status === 'claimed') ? (
+                  <div style={{ textAlign: 'center', padding: '1rem 0' }}>
+                    <h3 style={{ color: 'var(--primary-color)', marginBottom: '0.5rem' }}>Claim Submitted for Finder Review</h3>
+                    <p style={{ fontSize: '0.85rem', color: 'var(--text-medium)', marginBottom: '1rem' }}>
+                      {selectedChat.found_item?.reporter_id === user.id
+                        ? 'The owner has submitted a claim for this item. Review and approve or reject it in Claims & Approvals.'
+                        : 'Your ownership details were sent to the finder for approval.'}
+                    </p>
+                    <button onClick={() => setPage('claims')} className="btn btn-primary" style={{ padding: '0.5rem 1.25rem', fontSize: '0.85rem' }}>
+                      Go to Claims &amp; Approvals
+                    </button>
+                  </div>
+                ) : selectedChat.lost_item?.reporter_id === user.id ? (
+                  /* Verification Questionnaire Prompt (for the owner) */
                   <div>
                     <h3 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
                       <ShieldCheck size={18} color="var(--primary-color)" />
                       <span>Ownership Verification Challenge</span>
                     </h3>
                     <p style={{ fontSize: '0.8rem', color: 'var(--text-medium)', marginBottom: '1.25rem' }}>
-                      To claim this item, please answer the questions set by the owner's original report:
+                      To claim this item, answer with identifying details from your original lost report so the finder can verify ownership:
                     </p>
 
                     <div className="form-group">
                       <label className="form-label" style={{ fontSize: '0.8rem' }}>
-                        Identify features: Describe key accessories or scratches on the item.
+                        Identify features: Describe key accessories or markings on the item.
                       </label>
                       <input 
                         type="text" 
@@ -463,8 +464,12 @@ export default function ChatPage() {
                     )}
 
                     <button onClick={handleVerifyAnswer} className="btn btn-primary" style={{ padding: '0.5rem 1.25rem', fontSize: '0.8rem' }}>
-                      Verify Ownership
+                      Submit Claim for Verification
                     </button>
+                  </div>
+                ) : (
+                  <div style={{ fontSize: '0.85rem', color: 'var(--text-medium)' }}>
+                    Once the owner submits their ownership claim, you can approve or reject it under <strong>Claims &amp; Approvals</strong>.
                   </div>
                 )}
               </div>

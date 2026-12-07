@@ -234,9 +234,9 @@ export default function MatchesList() {
                         Match: {match.lost_item?.name} ↔ {match.found_item?.name}
                       </h3>
                       <div style={{ display: 'flex', gap: '0.75rem', fontSize: '0.75rem', color: 'var(--text-light)', marginTop: '0.25rem' }}>
-                        <span>Reported at {match.lost_item?.organization_name}</span>
+                        <span>📍 {match.lost_item?.location_name} ↔ {match.found_item?.location_name}</span>
                         <span>•</span>
-                        <span style={{ textTransform: 'capitalize' }}>Status: {match.status}</span>
+                        <span style={{ textTransform: 'capitalize' }}>Status: {match.status.replace('_', ' ')}</span>
                       </div>
                     </div>
                   </div>
