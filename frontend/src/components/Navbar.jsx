@@ -221,14 +221,14 @@ export default function Navbar() {
         {!user && activePage !== 'login' && (
           <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
             <button 
-              onClick={() => setPage('login')} 
+              onClick={() => setPage('login', { authMode: 'signin' })} 
               className="btn btn-outline"
               style={{ padding: '0.5rem 1.25rem', border: '1px solid var(--border-color)', borderRadius: '8px', cursor: 'pointer', fontWeight: 600, backgroundColor: 'transparent' }}
             >
-              Login
+              Sign In
             </button>
             <button 
-              onClick={() => setPage('login')} 
+              onClick={() => setPage('login', { authMode: 'signup' })} 
               className="btn btn-primary"
               style={{ padding: '0.5rem 1.25rem', borderRadius: '8px', cursor: 'pointer', fontWeight: 600 }}
             >

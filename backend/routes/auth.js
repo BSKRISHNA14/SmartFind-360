@@ -19,7 +19,7 @@ router.get('/organizations', (req, res) => {
 // User Registration
 router.post('/register', (req, res) => {
   try {
-    const { name, email, phone, password, role, organization_id } = req.body;
+    const { name, email, phone, password } = req.body;
 
     if (!name || !email || !phone || !password) {
       return res.status(400).json({ message: 'Please provide name, email, phone, and password.' });
@@ -33,9 +33,9 @@ router.post('/register', (req, res) => {
       return res.status(400).json({ message: 'User with this email already exists.' });
     }
 
-    // Set defaults
-    const userRole = role || 'user';
-    const orgId = organization_id ? parseInt(organization_id) : null;
+    // Public registration always creates a standard user account
+    const userRole = 'user';
+    const orgId = null;
 
     // Hash password
     const password_hash = bcrypt.hashSync(password, 10);

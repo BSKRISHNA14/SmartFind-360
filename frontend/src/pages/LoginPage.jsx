@@ -1,11 +1,10 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext.jsx';
-import { ShieldCheck, User, Users, Lock, Mail, Phone, Info } from 'lucide-react';
+import { Lock, Mail, Info } from 'lucide-react';
 import loginLock from '../assets/login_lock.jpg';
 
 export default function LoginPage() {
-  const { login, register, organizations } = useApp();
-  const [activeTab, setActiveTab] = useState('user'); // 'user' | 'org' | 'register'
+  const { login, register, authMode, setAuthMode } = useApp();
   const [showPassword, setShowPassword] = useState(false);
   
   // Login form fields
@@ -17,8 +16,6 @@ export default function LoginPage() {
   const [regEmail, setRegEmail] = useState('');
   const [regPhone, setRegPhone] = useState('');
   const [regPassword, setRegPassword] = useState('');
-  const [regRole, setRegRole] = useState('user'); // 'user' | 'org_admin'
-  const [regOrg, setRegOrg] = useState('');
 
   const [errorMsg, setErrorMsg] = useState('');
   const [loading, setLoading] = useState(false);
@@ -45,9 +42,7 @@ export default function LoginPage() {
         name: regName,
         email: regEmail,
         phone: regPhone,
-        password: regPassword,
-        role: regRole,
-        organization_id: regRole === 'org_admin' ? regOrg : null
+        password: regPassword
       });
     } catch (err) {
       setErrorMsg(err.message || 'Registration failed. Please check details.');
@@ -103,10 +98,10 @@ export default function LoginPage() {
           display: 'flex',
           borderBottom: '2px solid var(--border-color)',
           marginBottom: '2rem',
-          gap: '1rem'
+          gap: '1.5rem'
         }}>
           <button 
-            onClick={() => { setActiveTab('user'); setErrorMsg(''); }}
+            onClick={() => { setAuthMode('signin'); setErrorMsg(''); }}
             style={{
               padding: '0.75rem 0.5rem',
               border: 'none',
@@ -114,15 +109,15 @@ export default function LoginPage() {
               fontWeight: 700,
               fontSize: '0.95rem',
               cursor: 'pointer',
-              color: activeTab === 'user' ? 'var(--primary-color)' : 'var(--text-medium)',
-              borderBottom: activeTab === 'user' ? '2px solid var(--primary-color)' : '2px solid transparent',
+              color: authMode === 'signin' ? 'var(--primary-color)' : 'var(--text-medium)',
+              borderBottom: authMode === 'signin' ? '2px solid var(--primary-color)' : '2px solid transparent',
               marginBottom: '-2px'
             }}
           >
-            User Login
+            Sign In
           </button>
           <button 
-            onClick={() => { setActiveTab('org'); setErrorMsg(''); }}
+            onClick={() => { setAuthMode('signup'); setErrorMsg(''); }}
             style={{
               padding: '0.75rem 0.5rem',
               border: 'none',
@@ -130,24 +125,8 @@ export default function LoginPage() {
               fontWeight: 700,
               fontSize: '0.95rem',
               cursor: 'pointer',
-              color: activeTab === 'org' ? 'var(--primary-color)' : 'var(--text-medium)',
-              borderBottom: activeTab === 'org' ? '2px solid var(--primary-color)' : '2px solid transparent',
-              marginBottom: '-2px'
-            }}
-          >
-            Organization Login
-          </button>
-          <button 
-            onClick={() => { setActiveTab('register'); setErrorMsg(''); }}
-            style={{
-              padding: '0.75rem 0.5rem',
-              border: 'none',
-              background: 'none',
-              fontWeight: 700,
-              fontSize: '0.95rem',
-              cursor: 'pointer',
-              color: activeTab === 'register' ? 'var(--primary-color)' : 'var(--text-medium)',
-              borderBottom: activeTab === 'register' ? '2px solid var(--primary-color)' : '2px solid transparent',
+              color: authMode === 'signup' ? 'var(--primary-color)' : 'var(--text-medium)',
+              borderBottom: authMode === 'signup' ? '2px solid var(--primary-color)' : '2px solid transparent',
               marginBottom: '-2px'
             }}
           >
@@ -169,8 +148,8 @@ export default function LoginPage() {
           </div>
         )}
 
-        {/* User / Org Login forms */}
-        {(activeTab === 'user' || activeTab === 'org') && (
+        {/* Sign In form */}
+        {authMode === 'signin' && (
           <form onSubmit={handleLoginSubmit}>
             <div className="form-group">
               <label className="form-label">Email Address</label>
@@ -178,7 +157,7 @@ export default function LoginPage() {
                 <input 
                   type="email" 
                   className="form-input" 
-                  placeholder={activeTab === 'user' ? 'name@example.com' : 'admin@organization.edu'}
+                  placeholder="name@example.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
@@ -220,13 +199,13 @@ export default function LoginPage() {
             </div>
 
             <button type="submit" className="btn btn-primary" style={{ width: '100%', padding: '0.75rem', fontSize: '0.95rem' }} disabled={loading}>
-              {loading ? 'Logging in...' : 'Sign In'}
+              {loading ? 'Signing in...' : 'Sign In'}
             </button>
           </form>
         )}
 
-        {/* Register Form */}
-        {activeTab === 'register' && (
+        {/* Sign Up Form */}
+        {authMode === 'signup' && (
           <form onSubmit={handleRegisterSubmit}>
             <div className="form-group">
               <label className="form-label">Full Name</label>
@@ -275,26 +254,6 @@ export default function LoginPage() {
                 required
               />
             </div>
-
-            <div className="form-group">
-              <label className="form-label">Register As</label>
-              <select className="form-select" value={regRole} onChange={(e) => setRegRole(e.target.value)}>
-                <option value="user">Normal User (Report & Find)</option>
-                <option value="org_admin">Organization Administrator</option>
-              </select>
-            </div>
-
-            {regRole === 'org_admin' && (
-              <div className="form-group">
-                <label className="form-label">Associate Organization</label>
-                <select className="form-select" value={regOrg} onChange={(e) => setRegOrg(e.target.value)} required>
-                  <option value="">-- Select Organization --</option>
-                  {organizations.map(org => (
-                    <option key={org.id} value={org.id}>{org.name}</option>
-                  ))}
-                </select>
-              </div>
-            )}
 
             <button type="submit" className="btn btn-primary" style={{ width: '100%', padding: '0.75rem', fontSize: '0.95rem' }} disabled={loading}>
               {loading ? 'Creating account...' : 'Create Account'}

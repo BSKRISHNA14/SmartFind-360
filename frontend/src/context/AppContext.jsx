@@ -15,6 +15,7 @@ export function AppProvider({ children }) {
   const [currentMatchId, setCurrentMatchId] = useState(null);
   const [currentClaimId, setCurrentClaimId] = useState(null);
   const [currentItemType, setCurrentItemType] = useState('lost'); // 'lost' | 'found'
+  const [authMode, setAuthMode] = useState('signin'); // 'signin' | 'signup'
 
   // Dynamic role override to test all interfaces on the fly
   const [simulatedRole, setSimulatedRole] = useState(null);
@@ -105,6 +106,7 @@ export function AppProvider({ children }) {
     if (params.matchId) setCurrentMatchId(params.matchId);
     if (params.claimId) setCurrentClaimId(params.claimId);
     if (params.itemType) setCurrentItemType(params.itemType);
+    if (params.authMode) setAuthMode(params.authMode);
   };
 
   // Get active role (either real or simulated)
@@ -135,6 +137,8 @@ export function AppProvider({ children }) {
         currentMatchId,
         currentClaimId,
         currentItemType,
+        authMode,
+        setAuthMode,
         simulatedRole,
         login,
         register,
