@@ -1,8 +1,12 @@
 import React, { useState, useEffect } from 'react';
+import { useApp } from '../context/AppContext.jsx';
 import { api } from '../utils/api.js';
-import { Search as SearchIcon, Clock } from 'lucide-react';
+import ItemDetailsModal from '../components/ItemDetailsModal.jsx';
+import { Search as SearchIcon, Clock, Eye } from 'lucide-react';
 
 export default function Search() {
+  const { user, setPage } = useApp();
+
   // Filter States
   const [keyword, setKeyword] = useState('');
   const [type, setType] = useState(''); // 'lost' | 'found' | ''
@@ -10,6 +14,7 @@ export default function Search() {
   const [status, setStatus] = useState('');
   
   const [items, setItems] = useState([]);
+  const [selectedItem, setSelectedItem] = useState(null);
   const [loading, setLoading] = useState(false);
 
   // Status History states
@@ -156,7 +161,7 @@ export default function Search() {
 
                 {item.image_path && (
                   <img 
-                    src={`http://localhost:5000/${item.image_path}`} 
+                    src={`http://localhost:5000/${item.image_path.split(',')[0].trim()}`} 
                     alt={item.name} 
                     style={{ width: '100%', height: '140px', objectFit: 'cover', borderRadius: '8px', marginBottom: '0.5rem', border: '1px solid var(--border-color)' }}
                   />
@@ -180,19 +185,28 @@ export default function Search() {
                 )}
               </div>
 
-              {/* Action row (View History button) */}
-              <div style={{ borderTop: '1px solid var(--border-color)', paddingTop: '0.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              {/* Action row (View Details + Audit Log buttons) */}
+              <div style={{ borderTop: '1px solid var(--border-color)', paddingTop: '0.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                 <span style={{ fontSize: '0.7rem', color: 'var(--text-light)' }}>
                   Filed: {item.lost_found_date}
                 </span>
 
-                <button 
-                  onClick={() => handleOpenHistory(item)}
-                  className="btn btn-outline" 
-                  style={{ fontSize: '0.75rem', padding: '0.35rem 0.75rem' }}
-                >
-                  <Clock size={12} /> Audit Log
-                </button>
+                <div style={{ display: 'flex', gap: '0.5rem' }}>
+                  <button 
+                    onClick={() => handleOpenHistory(item)}
+                    className="btn btn-outline" 
+                    style={{ fontSize: '0.75rem', padding: '0.35rem 0.65rem' }}
+                  >
+                    <Clock size={12} /> Audit Log
+                  </button>
+                  <button 
+                    onClick={() => setSelectedItem(item)}
+                    className="btn btn-primary" 
+                    style={{ fontSize: '0.75rem', padding: '0.35rem 0.75rem' }}
+                  >
+                    <Eye size={12} /> View Details
+                  </button>
+                </div>
               </div>
             </div>
           ))}
@@ -272,6 +286,17 @@ export default function Search() {
             )}
           </div>
         </div>
+      )}
+
+      {selectedItem && (
+        <ItemDetailsModal
+          item={selectedItem}
+          currentUserId={user?.id}
+          onClose={() => setSelectedItem(null)}
+          setPage={setPage}
+          onOpenHistory={handleOpenHistory}
+          onRefresh={loadItems}
+        />
       )}
 
     </div>

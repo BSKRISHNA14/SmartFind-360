@@ -122,25 +122,30 @@ router.get('/', authenticateToken, (req, res) => {
 
     let items = db.table('items').find(query);
 
-    // Keyword text search filter (if search string provided)
+    // Keyword text search filter (avoid probing hidden identifying_features on other users' found items)
     if (keyword) {
       const searchStr = keyword.toLowerCase();
-      items = items.filter(item => 
-        item.name.toLowerCase().includes(searchStr) || 
-        item.description.toLowerCase().includes(searchStr) ||
-        (item.brand && item.brand.toLowerCase().includes(searchStr)) ||
-        (item.identifying_features && item.identifying_features.toLowerCase().includes(searchStr)) ||
-        item.location_name.toLowerCase().includes(searchStr)
-      );
+      items = items.filter(item => {
+        const canSearchFeatures = item.type !== 'found' || item.reporter_id === req.user.id;
+        return (
+          item.name.toLowerCase().includes(searchStr) || 
+          item.description.toLowerCase().includes(searchStr) ||
+          (item.brand && item.brand.toLowerCase().includes(searchStr)) ||
+          (canSearchFeatures && item.identifying_features && item.identifying_features.toLowerCase().includes(searchStr)) ||
+          item.location_name.toLowerCase().includes(searchStr)
+        );
+      });
     }
 
-    // Enrich items with reporter name
+    // Enrich items with reporter name and hide secret clues on other users' found items
     const users = db.table('users');
 
     const enrichedItems = items.map(item => {
       const reporter = users.findOne({ id: item.reporter_id });
+      const hideFeatures = item.type === 'found' && item.reporter_id !== req.user.id;
       return {
         ...item,
+        identifying_features: hideFeatures ? null : item.identifying_features,
         reporter_name: reporter ? reporter.name : 'Unknown User'
       };
     });
@@ -172,9 +177,11 @@ router.get('/:id', authenticateToken, (req, res) => {
     }
 
     const reporter = db.table('users').findOne({ id: item.reporter_id });
+    const hideFeatures = item.type === 'found' && item.reporter_id !== req.user.id;
 
     res.json({
       ...item,
+      identifying_features: hideFeatures ? null : item.identifying_features,
       reporter_name: reporter ? reporter.name : 'Unknown User'
     });
   } catch (err) {

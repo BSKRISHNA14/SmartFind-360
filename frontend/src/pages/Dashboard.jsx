@@ -1,17 +1,21 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext.jsx';
 import { api } from '../utils/api.js';
+import ItemDetailsModal from '../components/ItemDetailsModal.jsx';
 import { Plus, ArrowRight } from 'lucide-react';
 import backpackBlue from '../assets/backpack_blue.jpg';
 import backpackBlack from '../assets/backpack_black.jpg';
 import verifiedShield from '../assets/verified_shield.jpg';
 
 export default function Dashboard() {
-  const { user, setPage, notifications, markNotifRead } = useApp();
+  const { user, setPage } = useApp();
 
-  // Stats States
+  // Stats & Feed States
   const [userStats, setUserStats] = useState({ lost: 0, found: 0, matches: 0, claims: 0 });
-  const [recentItems, setRecentItems] = useState([]);
+  const [allItems, setAllItems] = useState([]);
+  const [myItems, setMyItems] = useState([]);
+  const [feedTab, setFeedTab] = useState('found'); // 'found' | 'lost' | 'mine'
+  const [selectedItem, setSelectedItem] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -21,12 +25,15 @@ export default function Dashboard() {
   const loadDashboardData = async () => {
     setLoading(true);
     try {
-      const myItems = await api.getMyItems();
-      const lost = myItems.filter(i => i.type === 'lost').length;
-      const found = myItems.filter(i => i.type === 'found').length;
-      
-      const matches = await api.getMatches();
-      const claims = await api.getClaims();
+      const [allList, myList, matches, claims] = await Promise.all([
+        api.getItems(),
+        api.getMyItems(),
+        api.getMatches(),
+        api.getClaims()
+      ]);
+
+      const lost = myList.filter(i => i.type === 'lost').length;
+      const found = myList.filter(i => i.type === 'found').length;
 
       setUserStats({
         lost,
@@ -35,13 +42,18 @@ export default function Dashboard() {
         claims: claims.length
       });
 
-      setRecentItems(myItems.slice(0, 5));
+      setAllItems(allList);
+      setMyItems(myList);
     } catch (err) {
       console.error('Error loading dashboard stats:', err);
     } finally {
       setLoading(false);
     }
   };
+
+  const foundFeedItems = allItems.filter(i => i.type === 'found');
+  const lostFeedItems = allItems.filter(i => i.type === 'lost');
+  const displayedItems = feedTab === 'found' ? foundFeedItems : feedTab === 'lost' ? lostFeedItems : myItems;
 
   const handleCreateReport = (type) => {
     setPage('report', { itemType: type });
@@ -127,122 +139,158 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* Main Grid: Activity & Notifications */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: '2fr 1fr',
-        gap: '2rem',
-        flexWrap: 'wrap'
-      }}>
-        
-        {/* Left pane: Recent Activity / Items List */}
-        <div>
-          <div className="card" style={{ padding: '1.5rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
-              <h3 style={{ margin: 0 }}>Recent Activity</h3>
+      {/* Full-Width Lost & Found Feed with Tabs */}
+      <div className="card" style={{ padding: '1.5rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+              <h3 style={{ margin: 0 }}>Lost &amp; Found Feed</h3>
               <button onClick={() => setPage('search')} style={{ fontSize: '0.85rem', color: 'var(--primary-color)', background: 'none', border: 'none', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-                View all <ArrowRight size={14} />
+                Search all <ArrowRight size={14} />
               </button>
             </div>
 
-            {recentItems.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-light)', fontSize: '0.9rem' }}>
-                No recent activity to display.
-              </div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                {recentItems.map(item => (
-                  <div 
-                    key={item.id} 
-                    onClick={() => setPage('search', { keyword: item.name })}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: '0.75rem 1rem',
-                      backgroundColor: 'var(--bg-app)',
-                      borderRadius: '8px',
-                      cursor: 'pointer',
-                      transition: 'var(--transition-fast)'
-                    }}
-                  >
-                    <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
-                      <div style={{ width: '32px', height: '32px', borderRadius: '6px', overflow: 'hidden', border: '1px solid var(--border-color)' }}>
-                        <img src={item.type === 'lost' ? backpackBlue : backpackBlack} alt="Item" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                      </div>
-                      <div>
-                        <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>{item.name}</div>
-                        <div style={{ fontSize: '0.75rem', color: 'var(--text-medium)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                          <span>{item.location_name}</span>
-                          <span>•</span>
-                          <span>{item.lost_found_date}</span>
-                        </div>
-                      </div>
-                    </div>
-                    <div>
-                      <span className={`badge ${
-                        item.status === 'returned' ? 'badge-success' : 
-                        item.status === 'matching' ? 'badge-primary' : 'badge-warning'
-                      }`}>
-                        {item.status}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Right pane: Notifications feed sidebar */}
-        <div>
-          <div className="card" style={{ padding: '1.5rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
-              <h3 style={{ margin: 0 }}>Notifications</h3>
-              <span className="badge badge-info">{notifications.filter(n => n.is_read === 0).length} Unread</span>
+            {/* Feed Tabs */}
+            <div style={{ display: 'flex', gap: '0.75rem', borderBottom: '2px solid var(--border-color)', marginBottom: '1.25rem', flexWrap: 'wrap' }}>
+              <button
+                onClick={() => setFeedTab('found')}
+                style={{
+                  padding: '0.55rem 0.75rem',
+                  border: 'none',
+                  background: 'none',
+                  fontWeight: 700,
+                  fontSize: '0.85rem',
+                  cursor: 'pointer',
+                  color: feedTab === 'found' ? 'var(--primary-color)' : 'var(--text-medium)',
+                  borderBottom: feedTab === 'found' ? '2px solid var(--primary-color)' : '2px solid transparent',
+                  marginBottom: '-2px'
+                }}
+              >
+                Found Items ({foundFeedItems.length})
+              </button>
+              <button
+                onClick={() => setFeedTab('lost')}
+                style={{
+                  padding: '0.55rem 0.75rem',
+                  border: 'none',
+                  background: 'none',
+                  fontWeight: 700,
+                  fontSize: '0.85rem',
+                  cursor: 'pointer',
+                  color: feedTab === 'lost' ? 'var(--primary-color)' : 'var(--text-medium)',
+                  borderBottom: feedTab === 'lost' ? '2px solid var(--primary-color)' : '2px solid transparent',
+                  marginBottom: '-2px'
+                }}
+              >
+                Lost Items ({lostFeedItems.length})
+              </button>
+              <button
+                onClick={() => setFeedTab('mine')}
+                style={{
+                  padding: '0.55rem 0.75rem',
+                  border: 'none',
+                  background: 'none',
+                  fontWeight: 700,
+                  fontSize: '0.85rem',
+                  cursor: 'pointer',
+                  color: feedTab === 'mine' ? 'var(--primary-color)' : 'var(--text-medium)',
+                  borderBottom: feedTab === 'mine' ? '2px solid var(--primary-color)' : '2px solid transparent',
+                  marginBottom: '-2px'
+                }}
+              >
+                My Reports ({myItems.length})
+              </button>
             </div>
 
-            {notifications.length === 0 ? (
+            {displayedItems.length === 0 ? (
               <div style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-light)', fontSize: '0.9rem' }}>
-                You have no notifications yet.
+                {feedTab === 'found'
+                  ? 'No found items reported yet.'
+                  : feedTab === 'lost'
+                    ? 'No lost items reported yet.'
+                    : 'You have not filed any lost or found reports yet.'}
               </div>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                {notifications.slice(0, 5).map(notif => (
-                  <div 
-                    key={notif.id}
-                    onClick={() => {
-                      markNotifRead(notif.id);
-                      if (notif.type === 'match') setPage('matches');
-                      else if (notif.type === 'chat' || notif.type === 'contact') setPage('chat');
-                      else if (notif.type === 'claim') setPage('claims');
-                    }}
-                    style={{
-                      padding: '0.75rem',
-                      borderRadius: '8px',
-                      backgroundColor: notif.is_read === 0 ? '#f0f6ff' : 'var(--bg-app)',
-                      borderLeft: notif.is_read === 0 ? '4px solid var(--primary-color)' : '4px solid transparent',
-                      cursor: 'pointer',
-                      transition: 'var(--transition-fast)'
-                    }}
-                  >
-                    <div style={{ fontWeight: 700, fontSize: '0.8rem', display: 'flex', justifyContent: 'space-between' }}>
-                      <span>{notif.title}</span>
-                      <span style={{ fontSize: '0.65rem', fontWeight: 500, color: 'var(--text-light)' }}>
-                        {new Date(notif.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                      </span>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                {displayedItems.map(item => {
+                  const isMine = item.reporter_id === user?.id;
+                  const firstImg = item.image_path ? item.image_path.split(',')[0].trim() : null;
+                  const thumbSrc = firstImg
+                    ? `http://localhost:5000/${firstImg}`
+                    : (item.type === 'lost' ? backpackBlue : backpackBlack);
+                  return (
+                    <div 
+                      key={item.id} 
+                      onClick={() => setSelectedItem(item)}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        padding: '0.85rem 1rem',
+                        backgroundColor: 'var(--bg-app)',
+                        borderRadius: '10px',
+                        cursor: 'pointer',
+                        transition: 'var(--transition-fast)',
+                        gap: '1rem',
+                        flexWrap: 'wrap'
+                      }}
+                    >
+                      <div style={{ display: 'flex', gap: '0.85rem', alignItems: 'center', minWidth: '200px', flex: 1 }}>
+                        <div style={{ width: '44px', height: '44px', borderRadius: '8px', overflow: 'hidden', border: '1px solid var(--border-color)', flexShrink: 0 }}>
+                          <img src={thumbSrc} alt={item.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                        </div>
+                        <div>
+                          <div style={{ fontWeight: 700, fontSize: '0.95rem', display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                            <span>{item.name}</span>
+                            <span className={`badge ${item.type === 'lost' ? 'badge-danger' : 'badge-success'}`} style={{ fontSize: '0.65rem' }}>
+                              {item.type}
+                            </span>
+                            <span className={`badge ${
+                              item.status === 'returned' ? 'badge-success' : 
+                              item.status === 'matching' ? 'badge-primary' : 'badge-warning'
+                            }`} style={{ fontSize: '0.65rem' }}>
+                              {item.status}
+                            </span>
+                          </div>
+                          <div style={{ fontSize: '0.75rem', color: 'var(--text-medium)', display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap', marginTop: '0.2rem' }}>
+                            <span>📍 {item.location_name}</span>
+                            <span>•</span>
+                            <span>{item.lost_found_date}</span>
+                            {!isMine && item.reporter_name && (
+                              <>
+                                <span>•</span>
+                                <span>👤 {item.reporter_name}</span>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedItem(item);
+                        }}
+                        className="btn btn-outline"
+                        style={{ fontSize: '0.75rem', padding: '0.4rem 0.85rem', backgroundColor: 'white' }}
+                      >
+                        View Details →
+                      </button>
                     </div>
-                    <p style={{ fontSize: '0.75rem', color: 'var(--text-medium)', marginTop: '0.15rem' }}>
-                      {notif.message}
-                    </p>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
-          </div>
-        </div>
-
       </div>
+
+      {selectedItem && (
+        <ItemDetailsModal
+          item={selectedItem}
+          currentUserId={user?.id}
+          onClose={() => setSelectedItem(null)}
+          setPage={setPage}
+          onRefresh={loadDashboardData}
+        />
+      )}
     </div>
   );
 }

@@ -77,6 +77,10 @@ export const api = {
   // Matches
   getMatches: () => request('/matches'),
   getMatchDetails: (id) => request(`/matches/${id}`),
+  connectToItem: (itemId) => request('/matches/connect', {
+    method: 'POST',
+    body: JSON.stringify({ item_id: itemId })
+  }),
   blockUser: (userId) => request('/matches/block', {
     method: 'POST',
     body: JSON.stringify({ block_user_id: userId })

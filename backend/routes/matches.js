@@ -154,6 +154,126 @@ router.get('/:id', authenticateToken, (req, res) => {
   }
 });
 
+// Connect directly with an item from the Dashboard or Search feed
+router.post('/connect', authenticateToken, (req, res) => {
+  try {
+    const itemId = parseInt(req.body.item_id);
+    if (!itemId) {
+      return res.status(400).json({ message: 'Item ID is required.' });
+    }
+
+    const itemsTable = db.table('items');
+    const matchesTable = db.table('matches');
+    const requestsTable = db.table('contact_requests');
+    const notifTable = db.table('notifications');
+
+    const targetItem = itemsTable.findOne({ id: itemId });
+    if (!targetItem) {
+      return res.status(404).json({ message: 'Item not found.' });
+    }
+    if (targetItem.reporter_id === req.user.id) {
+      return res.status(400).json({ message: 'This is your own item report.' });
+    }
+
+    const myItems = itemsTable.find({ reporter_id: req.user.id });
+    const myItemIds = new Set(myItems.map(i => i.id));
+
+    // Reuse an existing match if one already links this user and targetItem
+    let match = matchesTable.getAll().find(m =>
+      (targetItem.type === 'found' && m.found_item_id === targetItem.id && myItemIds.has(m.lost_item_id)) ||
+      (targetItem.type === 'lost' && m.lost_item_id === targetItem.id && myItemIds.has(m.found_item_id))
+    );
+
+    if (!match) {
+      const neededType = targetItem.type === 'found' ? 'lost' : 'found';
+      let counterpartItem = myItems.find(
+        i => i.type === neededType && i.category.toLowerCase() === targetItem.category.toLowerCase() && i.status !== 'returned'
+      );
+
+      if (!counterpartItem) {
+        counterpartItem = itemsTable.insert({
+          reporter_id: req.user.id,
+          organization_id: null,
+          type: neededType,
+          category: targetItem.category,
+          name: targetItem.name,
+          brand: targetItem.brand || '',
+          color: targetItem.color || '',
+          description: `Direct ${neededType === 'lost' ? 'ownership inquiry' : 'found report'} connected from Dashboard listing (#${targetItem.id}).`,
+          identifying_features: '',
+          location_name: targetItem.location_name,
+          latitude: targetItem.latitude,
+          longitude: targetItem.longitude,
+          lost_found_date: targetItem.lost_found_date,
+          lost_found_time: targetItem.lost_found_time || '12:00',
+          image_path: null,
+          status: 'matching'
+        });
+
+        db.table('item_history').insert({
+          item_id: counterpartItem.id,
+          changed_by: req.user.id,
+          old_status: 'none',
+          new_status: 'matching',
+          remarks: `Created automatically when connecting to "${targetItem.name}".`
+        });
+      }
+
+      const lostItem = targetItem.type === 'lost' ? targetItem : counterpartItem;
+      const foundItem = targetItem.type === 'found' ? targetItem : counterpartItem;
+      const score = calculateMatchScore(lostItem, foundItem);
+
+      match = matchesTable.insert({
+        lost_item_id: lostItem.id,
+        found_item_id: foundItem.id,
+        score: Math.max(score, 50),
+        status: 'potential'
+      });
+    }
+
+    if (['contact_accepted', 'claimed', 'resolved'].includes(match.status)) {
+      return res.json({ match, status: 'already_connected', message: 'You are already connected for this item.' });
+    }
+
+    const existingSent = requestsTable.findOne({ match_id: match.id, sender_id: req.user.id });
+    if (existingSent && existingSent.status === 'pending') {
+      return res.json({ match, status: 'already_requested', message: 'Contact request already sent and awaiting response.' });
+    }
+
+    const existingIncoming = requestsTable.findOne({ match_id: match.id, receiver_id: req.user.id, status: 'pending' });
+    if (existingIncoming) {
+      return res.json({ match, status: 'incoming_pending', message: 'The other user already sent you a contact request. Accept it in Active Chats!' });
+    }
+
+    requestsTable.insert({
+      match_id: match.id,
+      sender_id: req.user.id,
+      receiver_id: targetItem.reporter_id,
+      status: 'pending'
+    });
+
+    if (match.status === 'potential') {
+      matchesTable.update({ id: match.id }, { status: 'contact_requested' });
+    }
+
+    notifTable.insert({
+      user_id: targetItem.reporter_id,
+      type: 'contact',
+      title: targetItem.type === 'found' ? '🙋 Possible Owner Reached Out' : '🎉 Someone May Have Found Your Item',
+      message: `${req.user.name} wants to connect regarding "${targetItem.name}". Open Active Chats to accept.`,
+      is_read: 0
+    });
+
+    res.status(201).json({
+      match,
+      status: 'request_sent',
+      message: 'Contact request sent! Once they accept, you can chat and verify ownership.'
+    });
+  } catch (err) {
+    res.status(500).json({ message: 'Error connecting to item.', error: err.message });
+  }
+});
+
 // Block User
 router.post('/block', authenticateToken, (req, res) => {
   try {

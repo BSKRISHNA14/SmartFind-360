@@ -157,7 +157,9 @@ export default function Navbar() {
                           {notif.message}
                         </div>
                         <div style={{ fontSize: '0.65rem', color: 'var(--text-light)', marginTop: '0.25rem', textAlign: 'right' }}>
-                          {new Date(notif.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          {notif.created_at && !Number.isNaN(Date.parse(notif.created_at))
+                            ? new Date(notif.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                            : 'Recent'}
                         </div>
                       </div>
                     ))
