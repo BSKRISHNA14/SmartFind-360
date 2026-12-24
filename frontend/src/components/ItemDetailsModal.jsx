@@ -1,8 +1,75 @@
 import React, { useState } from 'react';
 import { api } from '../utils/api.js';
-import { MapPin, Calendar, User, Tag, ShieldCheck, Send, ArrowRight, Clock, X, Lock } from 'lucide-react';
+import {
+  MapPin,
+  Calendar,
+  User,
+  Tag,
+  ShieldCheck,
+  Send,
+  ArrowRight,
+  Clock,
+  X,
+  Lock,
+  Backpack,
+  Package,
+  Smartphone,
+  Wallet,
+  KeyRound,
+  FileText
+} from 'lucide-react';
 import backpackBlue from '../assets/backpack_blue.jpg';
 import backpackBlack from '../assets/backpack_black.jpg';
+
+/** Shared item preview image or category placeholder with uncropped contain framing. */
+export function ItemPreviewImage({ item }) {
+  const firstImage = item?.image_path ? item.image_path.split(',')[0].trim() : null;
+  const cat = (item?.category || '').toLowerCase();
+  const isBag = cat.includes('bag');
+  const fallbackImg = isBag ? (item?.type === 'lost' ? backpackBlue : backpackBlack) : null;
+  const imgUrl = firstImage ? `http://localhost:5000/${firstImage}` : fallbackImg;
+
+  if (imgUrl) {
+    return (
+      <img
+        src={imgUrl}
+        alt={item?.name || 'Item'}
+        style={{
+          width: '100%',
+          height: '100%',
+          objectFit: 'contain',
+          display: 'block'
+        }}
+      />
+    );
+  }
+
+  let Icon = Package;
+  if (cat.includes('electronic') || cat.includes('phone')) Icon = Smartphone;
+  else if (cat.includes('wallet')) Icon = Wallet;
+  else if (cat.includes('key')) Icon = KeyRound;
+  else if (cat.includes('doc') || cat.includes('card')) Icon = FileText;
+  else if (isBag) Icon = Backpack;
+
+  return (
+    <div style={{
+      width: '100%',
+      height: '100%',
+      display: 'flex',
+      flexDirection: 'column',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: '0.4rem',
+      background: 'linear-gradient(135deg, #eff6ff 0%, #f8fafc 100%)',
+      color: '#2563eb'
+    }}>
+      <Icon size={48} strokeWidth={1.6} />
+      <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+        {item?.category || 'Item'}
+      </span>
+    </div>
+  );
+}
 
 export default function ItemDetailsModal({ item, currentUserId, onClose, setPage, onOpenHistory, onRefresh }) {
   const [connecting, setConnecting] = useState(false);
@@ -10,10 +77,6 @@ export default function ItemDetailsModal({ item, currentUserId, onClose, setPage
   if (!item) return null;
 
   const isOwnItem = item.reporter_id === currentUserId;
-  const firstImage = item.image_path ? item.image_path.split(',')[0].trim() : null;
-  const imageSrc = firstImage
-    ? `http://localhost:5000/${firstImage}`
-    : (item.type === 'lost' ? backpackBlue : backpackBlack);
 
   const handleConnect = async () => {
     setConnecting(true);
@@ -53,18 +116,18 @@ export default function ItemDetailsModal({ item, currentUserId, onClose, setPage
       zIndex: 1000,
       padding: '1rem'
     }}>
-      <div className="card" style={{ width: '100%', maxWidth: '580px', padding: '1.75rem', maxHeight: '90vh', overflowY: 'auto', margin: 0 }}>
+      <div className="card" style={{ width: '100%', maxWidth: '580px', padding: '1.35rem 1.5rem', maxHeight: '92vh', overflowY: 'auto', margin: 0 }}>
         {/* Header */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.25rem', gap: '1rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.9rem', gap: '1rem' }}>
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.4rem' }}>
               <span className={`badge ${item.type === 'lost' ? 'badge-danger' : 'badge-success'}`}>
                 {item.type === 'lost' ? 'Lost Item' : 'Found Item'}
               </span>
               <span className="badge badge-info" style={{ textTransform: 'uppercase' }}>{item.status}</span>
               {isOwnItem && <span className="badge badge-primary">Your Report</span>}
             </div>
-            <h2 style={{ margin: 0, fontSize: '1.35rem' }}>{item.name}</h2>
+            <h2 style={{ margin: 0, fontSize: '1.25rem' }}>{item.name}</h2>
           </div>
 
           <button
@@ -76,57 +139,66 @@ export default function ItemDetailsModal({ item, currentUserId, onClose, setPage
           </button>
         </div>
 
-        {/* Image */}
-        <div style={{
-          width: '100%',
-          height: '210px',
-          borderRadius: '12px',
-          overflow: 'hidden',
-          border: '1px solid var(--border-color)',
-          marginBottom: '1.25rem',
-          backgroundColor: 'var(--bg-app)'
-        }}>
-          <img src={imageSrc} alt={item.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-        </div>
-
-        {/* Metadata Grid */}
+        {/* Side-by-Side Image + Metadata */}
         <div style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
-          gap: '0.75rem',
-          backgroundColor: 'var(--bg-app)',
-          padding: '1rem',
-          borderRadius: '10px',
-          fontSize: '0.85rem',
-          marginBottom: '1.25rem'
+          gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+          gap: '1rem',
+          alignItems: 'stretch',
+          marginBottom: '1rem'
         }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <Tag size={15} color="var(--primary-color)" />
-            <span><strong>Category:</strong> {item.category}</span>
+          <div style={{
+            width: '100%',
+            height: '180px',
+            borderRadius: '12px',
+            overflow: 'hidden',
+            border: '1px solid #e2e8f0',
+            background: 'linear-gradient(135deg, #eff6ff 0%, #f8fafc 100%)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center'
+          }}>
+            <ItemPreviewImage item={item} />
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <User size={15} color="var(--primary-color)" />
-            <span><strong>Reported By:</strong> {isOwnItem ? 'You' : (item.reporter_name || 'Member')}</span>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <MapPin size={15} color="var(--primary-color)" />
-            <span><strong>Location:</strong> {item.location_name}</span>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <Calendar size={15} color="var(--primary-color)" />
-            <span><strong>Date:</strong> {item.lost_found_date}{item.lost_found_time ? ` at ${item.lost_found_time}` : ''}</span>
-          </div>
-          {(item.brand || item.color) && (
-            <div style={{ gridColumn: '1 / -1' }}>
-              <strong>Brand / Color:</strong> {item.brand || 'N/A'} / {item.color || 'N/A'}
+
+          <div style={{
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'center',
+            gap: '0.6rem',
+            backgroundColor: 'var(--bg-app)',
+            padding: '0.9rem 1rem',
+            borderRadius: '12px',
+            fontSize: '0.84rem'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <Tag size={15} color="var(--primary-color)" style={{ flexShrink: 0 }} />
+              <span><strong>Category:</strong> {item.category}</span>
             </div>
-          )}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <User size={15} color="var(--primary-color)" style={{ flexShrink: 0 }} />
+              <span><strong>Reported By:</strong> {isOwnItem ? 'You' : (item.reporter_name || 'Member')}</span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem' }}>
+              <MapPin size={15} color="var(--primary-color)" style={{ flexShrink: 0, marginTop: '2px' }} />
+              <span><strong>Location:</strong> {item.location_name}</span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <Calendar size={15} color="var(--primary-color)" style={{ flexShrink: 0 }} />
+              <span><strong>Date:</strong> {item.lost_found_date}{item.lost_found_time ? ` at ${item.lost_found_time}` : ''}</span>
+            </div>
+            {(item.brand || item.color) && (
+              <div>
+                <strong>Brand / Color:</strong> {item.brand || 'N/A'} / {item.color || 'N/A'}
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Description */}
-        <div style={{ marginBottom: '1.25rem', fontSize: '0.9rem' }}>
-          <div style={{ fontWeight: 700, marginBottom: '0.35rem', color: 'var(--text-dark)' }}>Description</div>
-          <p style={{ margin: 0, color: 'var(--text-medium)', lineHeight: 1.5 }}>
+        <div style={{ marginBottom: '0.9rem', fontSize: '0.88rem' }}>
+          <div style={{ fontWeight: 700, marginBottom: '0.25rem', color: 'var(--text-dark)' }}>Description</div>
+          <p style={{ margin: 0, color: 'var(--text-medium)', lineHeight: 1.45 }}>
             {item.description || 'No description provided.'}
           </p>
         </div>
@@ -134,12 +206,12 @@ export default function ItemDetailsModal({ item, currentUserId, onClose, setPage
         {/* Identifying Features / Privacy Note */}
         {item.identifying_features ? (
           <div style={{
-            padding: '0.85rem 1rem',
+            padding: '0.7rem 0.9rem',
             borderRadius: '8px',
             backgroundColor: '#f8fafc',
             border: '1px solid var(--border-color)',
-            fontSize: '0.85rem',
-            marginBottom: '1.5rem'
+            fontSize: '0.82rem',
+            marginBottom: '1rem'
           }}>
             <strong>Identifying Features:</strong> {item.identifying_features}
           </div>
@@ -148,13 +220,13 @@ export default function ItemDetailsModal({ item, currentUserId, onClose, setPage
             display: 'flex',
             alignItems: 'center',
             gap: '0.5rem',
-            padding: '0.75rem 1rem',
+            padding: '0.65rem 0.9rem',
             borderRadius: '8px',
             backgroundColor: '#f8fafc',
             border: '1px solid var(--border-color)',
-            fontSize: '0.8rem',
+            fontSize: '0.78rem',
             color: 'var(--text-medium)',
-            marginBottom: '1.5rem'
+            marginBottom: '1rem'
           }}>
             <Lock size={15} color="var(--primary-color)" />
             <span>Specific identifying clues are kept private so the finder can verify true ownership.</span>
@@ -169,7 +241,7 @@ export default function ItemDetailsModal({ item, currentUserId, onClose, setPage
           flexWrap: 'wrap',
           gap: '0.75rem',
           borderTop: '1px solid var(--border-color)',
-          paddingTop: '1.25rem'
+          paddingTop: '0.95rem'
         }}>
           <div style={{ display: 'flex', gap: '0.5rem' }}>
             {onOpenHistory && (

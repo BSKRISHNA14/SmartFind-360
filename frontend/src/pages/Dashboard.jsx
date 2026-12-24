@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext.jsx';
 import { api } from '../utils/api.js';
-import ItemDetailsModal from '../components/ItemDetailsModal.jsx';
+import ItemDetailsModal, { ItemPreviewImage } from '../components/ItemDetailsModal.jsx';
 import {
   Plus,
   ArrowRight,
@@ -11,43 +11,8 @@ import {
   Backpack,
   Package,
   GitCompareArrows,
-  BadgeCheck,
-  Smartphone,
-  Wallet,
-  KeyRound,
-  FileText
+  BadgeCheck
 } from 'lucide-react';
-import backpackBlue from '../assets/backpack_blue.jpg';
-import backpackBlack from '../assets/backpack_black.jpg';
-
-function CategoryPlaceholder({ category }) {
-  const cat = (category || '').toLowerCase();
-  let Icon = Package;
-  if (cat.includes('electronic') || cat.includes('phone')) Icon = Smartphone;
-  else if (cat.includes('wallet')) Icon = Wallet;
-  else if (cat.includes('key')) Icon = KeyRound;
-  else if (cat.includes('doc') || cat.includes('card')) Icon = FileText;
-  else if (cat.includes('bag')) Icon = Backpack;
-
-  return (
-    <div style={{
-      width: '100%',
-      height: '100%',
-      display: 'flex',
-      flexDirection: 'column',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: '0.4rem',
-      background: 'linear-gradient(135deg, #eff6ff 0%, #f8fafc 100%)',
-      color: '#2563eb'
-    }}>
-      <Icon size={48} strokeWidth={1.6} />
-      <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-        {category || 'Item'}
-      </span>
-    </div>
-  );
-}
 
 export default function Dashboard() {
   const { user, setPage } = useApp();
@@ -297,10 +262,6 @@ export default function Dashboard() {
           }}>
             {displayedItems.map(item => {
               const isMine = item.reporter_id === user?.id;
-              const firstImg = item.image_path ? item.image_path.split(',')[0].trim() : null;
-              const isBag = (item.category || '').toLowerCase().includes('bag');
-              const fallbackImg = isBag ? (item.type === 'lost' ? backpackBlue : backpackBlack) : null;
-              const imgUrl = firstImg ? `http://localhost:5000/${firstImg}` : fallbackImg;
 
               return (
                 <div
@@ -319,20 +280,18 @@ export default function Dashboard() {
                   }}
                 >
                   {/* Card Image Stage + Overlaid Pill Badges */}
-                  <div style={{ position: 'relative', width: '100%', height: '165px', backgroundColor: '#f8fafc', borderBottom: '1px solid #f1f5f9' }}>
-                    {imgUrl ? (
-                      <img
-                        src={imgUrl}
-                        alt={item.name}
-                        style={{
-                          width: '100%',
-                          height: '100%',
-                          objectFit: firstImg ? 'cover' : 'cover'
-                        }}
-                      />
-                    ) : (
-                      <CategoryPlaceholder category={item.category} />
-                    )}
+                  <div style={{
+                    position: 'relative',
+                    width: '100%',
+                    height: '180px',
+                    padding: '0.5rem',
+                    background: 'linear-gradient(135deg, #eff6ff 0%, #f8fafc 100%)',
+                    borderBottom: '1px solid #f1f5f9',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center'
+                  }}>
+                    <ItemPreviewImage item={item} />
 
                     {/* Top-left Type + Status pills */}
                     <div style={{ position: 'absolute', top: '10px', left: '10px', display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>

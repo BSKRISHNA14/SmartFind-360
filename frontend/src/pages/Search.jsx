@@ -163,7 +163,7 @@ export default function Search() {
                   <img 
                     src={`http://localhost:5000/${item.image_path.split(',')[0].trim()}`} 
                     alt={item.name} 
-                    style={{ width: '100%', height: '140px', objectFit: 'cover', borderRadius: '8px', marginBottom: '0.5rem', border: '1px solid var(--border-color)' }}
+                    style={{ width: '100%', height: '150px', objectFit: 'contain', backgroundColor: '#f8fafc', padding: '0.25rem', borderRadius: '8px', marginBottom: '0.5rem', border: '1px solid var(--border-color)' }}
                   />
                 )}
 
