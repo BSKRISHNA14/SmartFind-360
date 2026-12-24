@@ -331,16 +331,18 @@ h3 {
 /* Floating AI Chat Assistant styling */
 .ai-assistant-badge {
   position: fixed;
-  bottom: 2rem;
-  right: 2rem;
-  width: 60px;
-  height: 60px;
-  border-radius: 50%;
-  background-color: var(--primary-color);
-  color: white;
+  bottom: 1.5rem;
+  right: 1.75rem;
+  padding: 0.65rem 1.15rem;
+  border-radius: 9999px;
+  background-color: #ffffff;
+  color: var(--text-dark);
+  border: 1px solid #e2e8f0;
   display: flex;
   align-items: center;
-  justify-content: center;
+  gap: 0.55rem;
+  font-size: 0.85rem;
+  font-weight: 700;
   cursor: pointer;
   box-shadow: var(--shadow-lg);
   z-index: 1000;
@@ -348,8 +350,9 @@ h3 {
 }
 
 .ai-assistant-badge:hover {
-  transform: scale(1.1);
-  background-color: var(--primary-hover);
+  transform: translateY(-2px);
+  border-color: #cbd5e1;
+  background-color: #f8fafc;
 }
 
 .ai-drawer {

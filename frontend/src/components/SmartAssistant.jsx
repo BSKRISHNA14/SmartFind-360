@@ -94,10 +94,11 @@ export default function SmartAssistant() {
 
   return (
     <>
-      {/* Floating assistant launcher badge */}
-      <div onClick={() => setIsOpen(true)} className="ai-assistant-badge">
-        <Sparkles size={28} />
-      </div>
+      {/* Floating assistant launcher pill */}
+      <button type="button" onClick={() => setIsOpen(true)} className="ai-assistant-badge">
+        <MessageSquareCode size={18} color="#2563eb" />
+        <span>SmartFind AI Assistant</span>
+      </button>
 
       {/* AI Assistant Chat Drawer */}
       <div className={`ai-drawer ${!isOpen ? 'ai-drawer-collapsed' : ''}`}>

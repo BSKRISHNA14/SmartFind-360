@@ -194,19 +194,20 @@ export default function Navbar() {
             <button 
               onClick={logout}
               style={{
-                background: 'none',
-                border: 'none',
+                backgroundColor: '#ffffff',
+                border: '1px solid #e2e8f0',
+                borderRadius: '8px',
                 cursor: 'pointer',
-                color: 'var(--danger-color)',
+                color: 'var(--text-dark)',
                 display: 'flex',
                 alignItems: 'center',
-                gap: '0.25rem',
-                fontSize: '0.85rem',
+                gap: '0.4rem',
+                fontSize: '0.82rem',
                 fontWeight: 600,
-                padding: '0.25rem'
+                padding: '0.45rem 0.9rem'
               }}
             >
-              <LogOut size={16} />
+              <LogOut size={15} />
               <span>Logout</span>
             </button>
           </>
