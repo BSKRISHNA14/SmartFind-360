@@ -1,10 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext.jsx';
 import { api } from '../utils/api.js';
 import InteractiveMap from '../components/InteractiveMap.jsx';
-import { Mic, ArrowRight, ArrowLeft, Send, Sparkles, Check, Plus } from 'lucide-react';
-import backpackBlue from '../assets/backpack_blue.jpg';
-import backpackBlack from '../assets/backpack_black.jpg';
+import { ItemPreviewImage } from '../components/ItemDetailsModal.jsx';
+import { ArrowRight, ArrowLeft, Check, Plus, Search as SearchIcon, MapPin } from 'lucide-react';
 
 export default function ReportItem() {
   const { currentItemType, setPage } = useApp();
@@ -25,12 +24,14 @@ export default function ReportItem() {
   const [locationName, setLocationName] = useState('');
   const [latitude, setLatitude] = useState(12.9716);
   const [longitude, setLongitude] = useState(77.5946);
+  const [mapFocusCoords, setMapFocusCoords] = useState(null);
+  const [locationSuggestions, setLocationSuggestions] = useState([]);
+  const [geoLoading, setGeoLoading] = useState(false);
+  const [geoMessage, setGeoMessage] = useState('');
   const [lostFoundDate, setLostFoundDate] = useState(new Date().toISOString().split('T')[0]);
   const [lostFoundTime, setLostFoundTime] = useState('16:00');
 
-  // Speech Recognition States
-  const [isListening, setIsListening] = useState(false);
-  const [voiceBanner, setVoiceBanner] = useState('');
+  const isDocOrCard = category === 'Documents' || category === 'Cards';
 
   // Handle Multiple Photo Picker
   const handlePhotoAdd = (e) => {
@@ -47,107 +48,75 @@ export default function ReportItem() {
     setImagePreviews(prev => prev.filter((_, i) => i !== index));
   };
 
-  // HTML5 Web Speech API Transcription & Custom NLP Entity Extraction
-  const startVoiceRecording = () => {
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      alert('Your browser does not support Speech Recognition. Please try Google Chrome or MS Edge.');
+  // Search places via OpenStreetMap Nominatim (free, no API key required)
+  const fetchLocationSuggestions = async (queryText, autoMoveFirst = false) => {
+    const q = queryText.trim();
+    if (q.length < 2) {
+      setLocationSuggestions([]);
+      setGeoMessage('');
       return;
     }
 
-    const recognition = new SpeechRecognition();
-    recognition.lang = 'en-US';
-    recognition.interimResults = false;
-    recognition.maxAlternatives = 1;
+    setGeoLoading(true);
+    setGeoMessage('');
+    try {
+      const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}&limit=5`;
+      const res = await fetch(url, { headers: { Accept: 'application/json' } });
+      if (!res.ok) throw new Error('Geocoding lookup failed');
+      const results = await res.json();
 
-    recognition.onstart = () => {
-      setIsListening(true);
-      setVoiceBanner('');
-    };
+      if (results.length === 0) {
+        setLocationSuggestions([]);
+        if (autoMoveFirst) {
+          setGeoMessage('No exact match found on map — you can click anywhere on the map to pin it.');
+        }
+        return;
+      }
 
-    recognition.onerror = (e) => {
-      console.error(e.error);
-      setIsListening(false);
-    };
-
-    recognition.onend = () => {
-      setIsListening(false);
-    };
-
-    recognition.onresult = (event) => {
-      const speechText = event.results[0][0].transcript;
-      setDescription(speechText);
-      
-      // Execute entity parser
-      parseSpeechEntities(speechText);
-    };
-
-    recognition.start();
+      if (autoMoveFirst) {
+        const first = results[0];
+        const lat = parseFloat(first.lat);
+        const lng = parseFloat(first.lon);
+        setLatitude(lat);
+        setLongitude(lng);
+        setMapFocusCoords({ lat, lng, zoom: 16 });
+        setLocationSuggestions(results);
+      } else {
+        setLocationSuggestions(results);
+      }
+    } catch {
+      if (autoMoveFirst) {
+        setGeoMessage('Could not search map right now — please click directly on the map to pin.');
+      }
+    } finally {
+      setGeoLoading(false);
+    }
   };
 
-  // Custom NLP Entity Parser logic
-  const parseSpeechEntities = (text) => {
-    const lower = text.toLowerCase();
-    let extractedColor = '';
-    let extractedBrand = '';
-    let extractedCat = '';
-    let extractedLoc = '';
-
-    // 1. Parse Color
-    const colors = ['black', 'blue', 'red', 'white', 'silver', 'grey', 'brown', 'navy', 'green', 'yellow'];
-    for (const c of colors) {
-      if (lower.includes(c)) {
-        extractedColor = c.charAt(0).toUpperCase() + c.slice(1);
-        setColor(extractedColor);
-        break;
-      }
+  // Debounced live location suggestions while typing in Step 3
+  useEffect(() => {
+    if (step !== 3) return;
+    const trimmed = locationName.trim();
+    if (trimmed.length < 3) {
+      setLocationSuggestions([]);
+      return;
     }
+    const timer = setTimeout(() => {
+      fetchLocationSuggestions(trimmed, false);
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [locationName, step]);
 
-    // 2. Parse Brand
-    const brands = ['nike', 'adidas', 'apple', 'samsung', 'dell', 'hp', 'lenovo', 'sony', 'casio'];
-    for (const b of brands) {
-      if (lower.includes(b)) {
-        extractedBrand = b.charAt(0).toUpperCase() + b.slice(1);
-        setBrand(extractedBrand);
-        break;
-      }
-    }
-
-    // 3. Parse Category
-    if (lower.includes('backpack') || lower.includes('bag')) {
-      extractedCat = 'Bags';
-      setCategory('Bags');
-    } else if (lower.includes('phone') || lower.includes('laptop') || lower.includes('mobile') || lower.includes('electronics')) {
-      extractedCat = 'Electronics';
-      setCategory('Electronics');
-    } else if (lower.includes('card') || lower.includes('passport') || lower.includes('document') || lower.includes('id')) {
-      extractedCat = 'Documents';
-      setCategory('Documents');
-    } else if (lower.includes('wallet') || lower.includes('purse')) {
-      extractedCat = 'Wallets';
-      setCategory('Wallets');
-    }
-
-    // 4. Parse Location
-    const prepositions = ['near the', 'at the', 'in the', 'on the', 'around the', 'near', 'at', 'in'];
-    for (const prep of prepositions) {
-      const index = lower.indexOf(prep);
-      if (index !== -1) {
-        const rawLoc = text.substring(index + prep.length).trim().split('.')[0];
-        extractedLoc = rawLoc.charAt(0).toUpperCase() + rawLoc.slice(1);
-        setLocationName(extractedLoc);
-        break;
-      }
-    }
-
-    // Trigger feedback banner
-    let alertMsg = 'Voice Analyzed! ';
-    if (extractedCat) alertMsg += `Category: [${extractedCat}] `;
-    if (extractedBrand) alertMsg += `Brand: [${extractedBrand}] `;
-    if (extractedColor) alertMsg += `Color: [${extractedColor}] `;
-    if (extractedLoc) alertMsg += `Location: [${extractedLoc}] `;
-    
-    setVoiceBanner(alertMsg === 'Voice Analyzed! ' ? 'Voice text captured. No clear properties matched.' : alertMsg);
+  const handleSelectSuggestion = (place) => {
+    const lat = parseFloat(place.lat);
+    const lng = parseFloat(place.lon);
+    const shortName = place.display_name.split(',').slice(0, 3).join(', ');
+    setLocationName(shortName);
+    setLatitude(lat);
+    setLongitude(lng);
+    setMapFocusCoords({ lat, lng, zoom: 16 });
+    setLocationSuggestions([]);
+    setGeoMessage('');
   };
 
   // Submit form data multipart request
@@ -248,7 +217,7 @@ export default function ReportItem() {
                 minHeight: '440px',
                 justifyContent: 'space-between'
               }}>
-                {/* 3D Visual Preview */}
+                {/* Visual Preview */}
                 <div style={{
                   width: '200px',
                   height: '200px',
@@ -257,11 +226,15 @@ export default function ReportItem() {
                   boxShadow: 'var(--shadow-md)',
                   backgroundColor: 'white'
                 }}>
-                  <img 
-                    src={category === 'Bags' ? backpackBlue : backpackBlack} 
-                    alt="Item Preview" 
-                    style={{ width: '100%', height: '100%', objectFit: 'cover' }} 
-                  />
+                  {imagePreviews.length > 0 ? (
+                    <img 
+                      src={imagePreviews[0]} 
+                      alt="Item Preview" 
+                      style={{ width: '100%', height: '100%', objectFit: 'contain', backgroundColor: '#f8fafc' }} 
+                    />
+                  ) : (
+                    <ItemPreviewImage item={{ category, type: currentItemType, name: name || category }} />
+                  )}
                 </div>
 
                 {/* Upload Slots */}
@@ -371,7 +344,7 @@ export default function ReportItem() {
                   <input 
                     type="text" 
                     className="form-input" 
-                    placeholder="e.g., Nike Black Backpack" 
+                    placeholder={isDocOrCard ? 'e.g., Aadhaar Card / College ID' : 'e.g., Nike Black Backpack'} 
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     required
@@ -380,13 +353,16 @@ export default function ReportItem() {
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
                   <div className="form-group">
-                    <label className="form-label">Brand / Manufacturer (Optional)</label>
+                    <label className="form-label">
+                      {isDocOrCard ? 'Issuing Authority / Document Type *' : 'Brand / Manufacturer *'}
+                    </label>
                     <input 
                       type="text" 
                       className="form-input" 
-                      placeholder="e.g., Nike" 
+                      placeholder={isDocOrCard ? 'e.g., UIDAI / Aadhaar, SBI' : 'e.g., Nike'} 
                       value={brand}
                       onChange={(e) => setBrand(e.target.value)}
+                      required
                     />
                   </div>
                   <div className="form-group">
@@ -406,7 +382,7 @@ export default function ReportItem() {
                   <button 
                     onClick={() => setStep(2)} 
                     className="btn btn-primary"
-                    disabled={!name || !color}
+                    disabled={!name.trim() || !brand.trim() || !color.trim()}
                   >
                     Next Step <ArrowRight size={16} />
                   </button>
@@ -417,72 +393,10 @@ export default function ReportItem() {
           </div>
         )}
 
-        {/* ================= STEP 2: DESCRIPTION & SPEECH ================= */}
+        {/* ================= STEP 2: DESCRIPTION & DETAILS ================= */}
         {step === 2 && (
           <div>
-            <h2 style={{ marginBottom: '1rem' }}>Step 2: Description & Photo</h2>
-            
-            {/* Real speech to text recorder */}
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              backgroundColor: '#f8fafc',
-              padding: '1rem',
-              borderRadius: '8px',
-              border: '1px solid var(--border-color)',
-              marginBottom: '1.5rem'
-            }}>
-              <div>
-                <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text-dark)' }}>🎙️ Real Voice-Based Reporting</div>
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-medium)' }}>
-                  Speak details like brand, color, category, or location. We'll transcribe and parse them.
-                </div>
-              </div>
-              
-              <div style={{ position: 'relative' }}>
-                {isListening && (
-                  <>
-                    <div className="voice-wave-ring" />
-                    <div className="voice-wave-ring-delayed" />
-                  </>
-                )}
-                <button 
-                  onClick={startVoiceRecording}
-                  className="btn btn-primary"
-                  style={{
-                    width: '45px',
-                    height: '45px',
-                    borderRadius: '50%',
-                    padding: 0,
-                    position: 'relative',
-                    zIndex: 2,
-                    backgroundColor: isListening ? 'var(--danger-color)' : 'var(--primary-color)'
-                  }}
-                >
-                  <Mic size={18} />
-                </button>
-              </div>
-            </div>
-
-            {voiceBanner && (
-              <div style={{
-                backgroundColor: 'var(--success-light)',
-                color: 'var(--success-color)',
-                padding: '0.75rem 1rem',
-                borderRadius: '8px',
-                fontSize: '0.8rem',
-                fontWeight: 700,
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.5rem',
-                marginBottom: '1.5rem',
-                border: '1px solid #c6f6d5'
-              }}>
-                <Sparkles size={16} />
-                <span>{voiceBanner}</span>
-              </div>
-            )}
+            <h2 style={{ marginBottom: '1.25rem' }}>Step 2: Description &amp; Details</h2>
 
             <div className="form-group">
               <label className="form-label">Item Description *</label>
@@ -525,16 +439,83 @@ export default function ReportItem() {
           <div>
             <h2 style={{ marginBottom: '1rem' }}>Step 3: Location, Time & Map</h2>
             
-            <div className="form-group">
+            <div className="form-group" style={{ position: 'relative' }}>
               <label className="form-label">Location Name *</label>
-              <input 
-                type="text" 
-                className="form-input" 
-                placeholder="e.g., Central Park Gate, Metro Station, Library 2nd Floor" 
-                value={locationName}
-                onChange={(e) => setLocationName(e.target.value)}
-                required
-              />
+              <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <div style={{ position: 'relative', flex: '1 1 240px' }}>
+                  <SearchIcon size={15} color="var(--text-light)" style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)' }} />
+                  <input 
+                    type="text" 
+                    className="form-input" 
+                    placeholder="e.g., RNSIT Bengaluru, Majestic Metro, Indiranagar" 
+                    value={locationName}
+                    onChange={(e) => {
+                      setLocationName(e.target.value);
+                      setGeoMessage('');
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        fetchLocationSuggestions(locationName, true);
+                      }
+                    }}
+                    required
+                    style={{ paddingLeft: '2.1rem' }}
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => fetchLocationSuggestions(locationName, true)}
+                  className="btn btn-outline"
+                  style={{ whiteSpace: 'nowrap', backgroundColor: '#ffffff' }}
+                  disabled={geoLoading || locationName.trim().length < 2}
+                >
+                  <MapPin size={15} /> {geoLoading ? 'Searching...' : 'Find on Map'}
+                </button>
+              </div>
+
+              {geoMessage && (
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-medium)', marginTop: '0.35rem' }}>
+                  {geoMessage}
+                </div>
+              )}
+
+              {locationSuggestions.length > 0 && (
+                <div style={{
+                  marginTop: '0.4rem',
+                  border: '1px solid var(--border-color)',
+                  borderRadius: '8px',
+                  backgroundColor: '#ffffff',
+                  boxShadow: 'var(--shadow-md)',
+                  maxHeight: '185px',
+                  overflowY: 'auto'
+                }}>
+                  {locationSuggestions.map(place => (
+                    <button
+                      key={place.place_id}
+                      type="button"
+                      onClick={() => handleSelectSuggestion(place)}
+                      style={{
+                        width: '100%',
+                        textAlign: 'left',
+                        padding: '0.55rem 0.85rem',
+                        border: 'none',
+                        borderBottom: '1px solid #f1f5f9',
+                        background: 'none',
+                        cursor: 'pointer',
+                        fontSize: '0.8rem',
+                        color: 'var(--text-dark)',
+                        display: 'flex',
+                        alignItems: 'flex-start',
+                        gap: '0.45rem'
+                      }}
+                    >
+                      <MapPin size={14} color="var(--primary-color)" style={{ flexShrink: 0, marginTop: '2px' }} />
+                      <span>{place.display_name}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Leaflet picker map component */}
@@ -542,6 +523,7 @@ export default function ReportItem() {
               <label className="form-label">Pin Location on Map *</label>
               <InteractiveMap 
                 isPicker={true} 
+                selectedCoords={mapFocusCoords}
                 onLocationSelect={(lat, lng) => {
                   setLatitude(lat);
                   setLongitude(lng);
@@ -555,7 +537,9 @@ export default function ReportItem() {
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '2rem' }}>
               <div className="form-group">
-                <label className="form-label">Date Lost/Found *</label>
+                <label className="form-label">
+                  {currentItemType === 'lost' ? 'Date Lost *' : 'Date Found *'}
+                </label>
                 <input 
                   type="date" 
                   className="form-input" 
@@ -580,7 +564,7 @@ export default function ReportItem() {
               <button onClick={() => setStep(2)} className="btn btn-outline">
                 <ArrowLeft size={16} /> Back
               </button>
-              <button onClick={() => setStep(4)} className="btn btn-primary" disabled={!locationName}>
+              <button onClick={() => setStep(4)} className="btn btn-primary" disabled={!locationName.trim()}>
                 Next Step <ArrowRight size={16} />
               </button>
             </div>
@@ -606,7 +590,9 @@ export default function ReportItem() {
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', borderBottom: '1px solid var(--border-color)', paddingBottom: '0.75rem' }}>
-                <span style={{ fontWeight: 700, color: 'var(--text-medium)' }}>Brand & Color:</span>
+                <span style={{ fontWeight: 700, color: 'var(--text-medium)' }}>
+                  {isDocOrCard ? 'Issuer / Doc Type & Color:' : 'Brand & Color:'}
+                </span>
                 <span>{brand || 'N/A'} / {color}</span>
               </div>
 
@@ -626,7 +612,9 @@ export default function ReportItem() {
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', borderBottom: '1px solid var(--border-color)', paddingBottom: '0.75rem' }}>
-                <span style={{ fontWeight: 700, color: 'var(--text-medium)' }}>Date & Time:</span>
+                <span style={{ fontWeight: 700, color: 'var(--text-medium)' }}>
+                  {currentItemType === 'lost' ? 'Date Lost & Time:' : 'Date Found & Time:'}
+                </span>
                 <span>{lostFoundDate} at {lostFoundTime}</span>
               </div>
 
