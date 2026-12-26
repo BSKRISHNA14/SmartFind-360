@@ -2,8 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext.jsx';
 import { api } from '../utils/api.js';
 import InteractiveMap from '../components/InteractiveMap.jsx';
-import { ItemPreviewImage } from '../components/ItemDetailsModal.jsx';
-import { ArrowRight, ArrowLeft, Check, Plus, Search as SearchIcon, MapPin } from 'lucide-react';
+import { ArrowRight, ArrowLeft, Check, Plus, Search as SearchIcon, MapPin, UploadCloud } from 'lucide-react';
 
 export default function ReportItem() {
   const { currentItemType, setPage } = useApp();
@@ -20,6 +19,7 @@ export default function ReportItem() {
   const [identifyingFeatures, setIdentifyingFeatures] = useState('');
   const [imageFiles, setImageFiles] = useState([]);
   const [imagePreviews, setImagePreviews] = useState([]);
+  const [isDragging, setIsDragging] = useState(false);
   
   const [locationName, setLocationName] = useState('');
   const [latitude, setLatitude] = useState(12.9716);
@@ -33,14 +33,29 @@ export default function ReportItem() {
 
   const isDocOrCard = category === 'Documents' || category === 'Cards';
 
-  // Handle Multiple Photo Picker
-  const handlePhotoAdd = (e) => {
-    const files = Array.from(e.target.files);
-    setImageFiles(prev => [...prev, ...files]);
-    
-    // Create preview object URLs
-    const newPreviews = files.map(file => URL.createObjectURL(file));
+  // Handle Multiple Photo Picker & Drag-and-Drop (max 5 images)
+  const appendImageFiles = (fileList) => {
+    const validImages = Array.from(fileList).filter(f => f.type.startsWith('image/'));
+    if (validImages.length === 0) return;
+
+    const remainingSlots = Math.max(0, 5 - imageFiles.length);
+    const filesToAdd = validImages.slice(0, remainingSlots);
+    if (filesToAdd.length === 0) return;
+
+    setImageFiles(prev => [...prev, ...filesToAdd]);
+    const newPreviews = filesToAdd.map(file => URL.createObjectURL(file));
     setImagePreviews(prev => [...prev, ...newPreviews]);
+  };
+
+  const handlePhotoAdd = (e) => {
+    appendImageFiles(e.target.files);
+    e.target.value = '';
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    setIsDragging(false);
+    appendImageFiles(e.dataTransfer.files);
   };
 
   const handlePhotoRemove = (index) => {
@@ -205,122 +220,183 @@ export default function ReportItem() {
             
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '2rem', alignItems: 'center' }}>
               
-              {/* Left Column: 3D visual & Multiple Photo Upload slots */}
-              <div style={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                backgroundColor: 'var(--bg-app)',
-                borderRadius: '16px',
-                border: '1px solid var(--border-color)',
-                padding: '1.5rem',
-                minHeight: '440px',
-                justifyContent: 'space-between'
-              }}>
-                {/* Visual Preview */}
-                <div style={{
-                  width: '200px',
-                  height: '200px',
-                  borderRadius: '12px',
-                  overflow: 'hidden',
-                  boxShadow: 'var(--shadow-md)',
-                  backgroundColor: 'white'
-                }}>
-                  {imagePreviews.length > 0 ? (
-                    <img 
-                      src={imagePreviews[0]} 
-                      alt="Item Preview" 
-                      style={{ width: '100%', height: '100%', objectFit: 'contain', backgroundColor: '#f8fafc' }} 
-                    />
-                  ) : (
-                    <ItemPreviewImage item={{ category, type: currentItemType, name: name || category }} />
-                  )}
+              {/* Left Column: Modern Drag & Drop Photo Upload Card */}
+              <div
+                onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+                onDragLeave={() => setIsDragging(false)}
+                onDrop={handleDrop}
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  backgroundColor: '#f8fafc',
+                  borderRadius: '16px',
+                  border: isDragging ? '2px dashed #2563eb' : '1px solid #e2e8f0',
+                  padding: '1.25rem',
+                  minHeight: '360px',
+                  justifyContent: 'space-between',
+                  transition: 'var(--transition-fast)'
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem' }}>
+                  <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-medium)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                    Item Photo
+                  </span>
+                  <span
+                    className={`badge ${currentItemType === 'lost' ? 'badge-danger' : 'badge-success'}`}
+                    style={{ fontSize: '0.68rem' }}
+                  >
+                    {currentItemType === 'lost' ? 'Lost • Optional' : 'Found • Recommended'}
+                  </span>
                 </div>
 
-                {/* Upload Slots */}
-                <div style={{ width: '100%', marginTop: '1.5rem' }}>
-                  <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-medium)', marginBottom: '0.5rem' }}>
-                    Upload Photos (Add up to 5 photos)
-                  </div>
-                  
-                  <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                    {imagePreviews.map((preview, idx) => (
-                      <div 
-                        key={idx} 
-                        style={{
-                          width: '70px',
-                          height: '70px',
-                          borderRadius: '8px',
-                          border: '1px solid var(--border-color)',
-                          position: 'relative',
-                          overflow: 'hidden'
-                        }}
-                      >
-                        <img src={preview} alt="Upload Preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                        <button
-                          type="button"
-                          onClick={() => handlePhotoRemove(idx)}
+                {imagePreviews.length === 0 ? (
+                  <label style={{
+                    flexGrow: 1,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    textAlign: 'center',
+                    gap: '0.65rem',
+                    padding: '2rem 1.25rem',
+                    borderRadius: '12px',
+                    border: isDragging ? '2px dashed #2563eb' : '2px dashed #cbd5e1',
+                    backgroundColor: isDragging ? '#eff6ff' : '#ffffff',
+                    cursor: 'pointer',
+                    transition: 'var(--transition-fast)'
+                  }}>
+                    <div style={{
+                      width: '54px',
+                      height: '54px',
+                      borderRadius: '50%',
+                      backgroundColor: currentItemType === 'lost' ? '#fef2f2' : '#ecfdf5',
+                      color: currentItemType === 'lost' ? '#dc2626' : '#059669',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center'
+                    }}>
+                      <UploadCloud size={26} />
+                    </div>
+                    <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-dark)' }}>
+                      {currentItemType === 'lost'
+                        ? 'Add old photo (Optional)'
+                        : 'Drop found item photo here'}
+                    </div>
+                    <p style={{ margin: 0, fontSize: '0.78rem', color: 'var(--text-medium)', maxWidth: '240px', lineHeight: 1.45 }}>
+                      {currentItemType === 'lost'
+                        ? 'Have a gallery or reference photo? Drag & drop or click to attach.'
+                        : 'Click to browse or drag & drop clear photos so the owner can recognize it.'}
+                    </p>
+                    <span style={{
+                      fontSize: '0.7rem',
+                      fontWeight: 600,
+                      color: '#64748b',
+                      padding: '0.25rem 0.7rem',
+                      borderRadius: '9999px',
+                      border: '1px solid #e2e8f0',
+                      backgroundColor: '#f8fafc'
+                    }}>
+                      JPG • PNG • WEBP (Max 5)
+                    </span>
+                    <input
+                      type="file"
+                      multiple
+                      accept="image/*"
+                      onChange={handlePhotoAdd}
+                      style={{ display: 'none' }}
+                    />
+                  </label>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', flexGrow: 1, justifyContent: 'space-between' }}>
+                    <div style={{
+                      width: '100%',
+                      height: '210px',
+                      borderRadius: '12px',
+                      overflow: 'hidden',
+                      border: '1px solid #e2e8f0',
+                      backgroundColor: '#ffffff',
+                      padding: '0.35rem'
+                    }}>
+                      <img
+                        src={imagePreviews[0]}
+                        alt="Item Preview"
+                        style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                      />
+                    </div>
+
+                    <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                      {imagePreviews.map((preview, idx) => (
+                        <div
+                          key={idx}
                           style={{
-                            position: 'absolute',
-                            top: '2px',
-                            right: '2px',
-                            width: '16px',
-                            height: '16px',
-                            borderRadius: '50%',
-                            backgroundColor: 'rgba(239, 68, 68, 0.9)',
-                            color: 'white',
-                            border: 'none',
-                            fontSize: '0.6rem',
-                            fontWeight: 'bold',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            cursor: 'pointer'
+                            width: '64px',
+                            height: '64px',
+                            borderRadius: '8px',
+                            border: '1px solid var(--border-color)',
+                            position: 'relative',
+                            overflow: 'hidden',
+                            backgroundColor: '#ffffff'
                           }}
                         >
-                          ✕
-                        </button>
-                      </div>
-                    ))}
-                    
-                    {imagePreviews.length < 5 && (
-                      <label 
-                        style={{
-                          width: '70px',
-                          height: '70px',
-                          borderRadius: '8px',
-                          border: '2px dashed var(--border-color)',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          cursor: 'pointer',
-                          backgroundColor: 'white',
-                          color: 'var(--text-medium)',
-                          fontSize: '0.65rem',
-                          fontWeight: 600,
-                          transition: 'var(--transition-fast)'
-                        }}
-                        className="hover-card"
-                      >
-                        <Plus size={16} />
-                        <span>Add More</span>
-                        <input 
-                          type="file" 
-                          multiple 
-                          accept="image/*" 
-                          onChange={handlePhotoAdd}
-                          style={{ display: 'none' }}
-                        />
-                      </label>
-                    )}
-                  </div>
-                  
-                  <div style={{ display: 'flex', gap: '0.25rem', alignItems: 'center', marginTop: '0.5rem', fontSize: '0.7rem', color: 'var(--text-light)' }}>
-                    <span>📁 Clear photos from multiple angles increases match accuracy</span>
-                  </div>
-                </div>
+                          <img src={preview} alt="Upload Preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                          <button
+                            type="button"
+                            onClick={() => handlePhotoRemove(idx)}
+                            style={{
+                              position: 'absolute',
+                              top: '2px',
+                              right: '2px',
+                              width: '16px',
+                              height: '16px',
+                              borderRadius: '50%',
+                              backgroundColor: 'rgba(239, 68, 68, 0.9)',
+                              color: 'white',
+                              border: 'none',
+                              fontSize: '0.6rem',
+                              fontWeight: 'bold',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              cursor: 'pointer'
+                            }}
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      ))}
 
+                      {imagePreviews.length < 5 && (
+                        <label
+                          style={{
+                            width: '64px',
+                            height: '64px',
+                            borderRadius: '8px',
+                            border: '2px dashed #cbd5e1',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            cursor: 'pointer',
+                            backgroundColor: '#ffffff',
+                            color: 'var(--text-medium)',
+                            fontSize: '0.65rem',
+                            fontWeight: 600
+                          }}
+                        >
+                          <Plus size={15} />
+                          <span>Add More</span>
+                          <input
+                            type="file"
+                            multiple
+                            accept="image/*"
+                            onChange={handlePhotoAdd}
+                            style={{ display: 'none' }}
+                          />
+                        </label>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Right Column: Inputs */}

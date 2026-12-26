@@ -22,11 +22,13 @@ import backpackBlue from '../assets/backpack_blue.jpg';
 import backpackBlack from '../assets/backpack_black.jpg';
 
 /** Shared item preview image or category placeholder with uncropped contain framing. */
-export function ItemPreviewImage({ item }) {
+export function ItemPreviewImage({ item, showStockFallback = true }) {
   const firstImage = item?.image_path ? item.image_path.split(',')[0].trim() : null;
   const cat = (item?.category || '').toLowerCase();
   const isBag = cat.includes('bag');
-  const fallbackImg = isBag ? (item?.type === 'lost' ? backpackBlue : backpackBlack) : null;
+  const fallbackImg = showStockFallback && isBag
+    ? (item?.type === 'lost' ? backpackBlue : backpackBlack)
+    : null;
   const imgUrl = firstImage ? `http://localhost:5000/${firstImage}` : fallbackImg;
 
   if (imgUrl) {
@@ -51,6 +53,19 @@ export function ItemPreviewImage({ item }) {
   else if (cat.includes('doc') || cat.includes('card')) Icon = FileText;
   else if (isBag) Icon = Backpack;
 
+  const isLost = item?.type === 'lost';
+  const isFound = item?.type === 'found';
+  const bg = !showStockFallback && isLost
+    ? 'linear-gradient(135deg, #fef2f2 0%, #fff7ed 100%)'
+    : !showStockFallback && isFound
+      ? 'linear-gradient(135deg, #ecfdf5 0%, #f0fdf4 100%)'
+      : 'linear-gradient(135deg, #eff6ff 0%, #f8fafc 100%)';
+  const iconColor = !showStockFallback && isLost
+    ? '#dc2626'
+    : !showStockFallback && isFound
+      ? '#059669'
+      : '#2563eb';
+
   return (
     <div style={{
       width: '100%',
@@ -59,9 +74,9 @@ export function ItemPreviewImage({ item }) {
       flexDirection: 'column',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: '0.4rem',
-      background: 'linear-gradient(135deg, #eff6ff 0%, #f8fafc 100%)',
-      color: '#2563eb'
+      gap: '0.45rem',
+      background: bg,
+      color: iconColor
     }}>
       <Icon size={48} strokeWidth={1.6} />
       <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
