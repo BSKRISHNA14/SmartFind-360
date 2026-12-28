@@ -47,8 +47,13 @@ router.post('/', authenticateToken, upload.array('image', 5), (req, res) => {
       organization_id
     } = req.body;
 
-    if (!type || !category || !name || !identifying_features || !identifying_features.trim() || !location_name || !latitude || !longitude || !lost_found_date || !lost_found_time) {
-      return res.status(400).json({ message: 'Missing required report fields (including verification clues).' });
+    if (!type || !category || !name || !description || !identifying_features || !identifying_features.trim() || !location_name || !latitude || !longitude || !lost_found_date || !lost_found_time) {
+      return res.status(400).json({ message: 'Missing required report fields (including description and verification clues).' });
+    }
+
+    const descWords = description.trim() ? description.trim().split(/\s+/).length : 0;
+    if (descWords < 10 || descWords > 50) {
+      return res.status(400).json({ message: 'Description must be between 10 and 50 words.' });
     }
 
     const itemsTable = db.table('items');

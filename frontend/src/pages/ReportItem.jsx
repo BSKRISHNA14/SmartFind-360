@@ -33,6 +33,10 @@ export default function ReportItem() {
 
   const isLost = currentItemType === 'lost';
   const isDocOrCard = category === 'Documents' || category === 'Cards';
+  const MIN_DESC_WORDS = 10;
+  const MAX_DESC_WORDS = 50;
+  const descWordCount = description.trim() ? description.trim().split(/\s+/).length : 0;
+  const isDescValid = descWordCount >= MIN_DESC_WORDS && descWordCount <= MAX_DESC_WORDS;
 
   // Reset wizard cleanly when switching between Report Lost and Report Found
   useEffect(() => {
@@ -530,13 +534,46 @@ export default function ReportItem() {
                 rows="4" 
                 placeholder={
                   isLost
-                    ? "e.g., I lost my black Nike backpack near the college library around 4 PM."
-                    : "e.g., Found a black Nike backpack near the library steps around 4:20 PM."
+                    ? "e.g., I lost my black Nike backpack with a laptop sleeve near the college library reading room around 4 PM."
+                    : "e.g., Found a black Nike backpack near the college library steps around 4:20 PM in good condition."
                 }
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 required
               />
+              <div style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: '0.5rem',
+                marginTop: '0.35rem',
+                fontSize: '0.75rem',
+                fontWeight: 600
+              }}>
+                <span style={{
+                  color: descWordCount === 0
+                    ? 'var(--text-medium)'
+                    : descWordCount < MIN_DESC_WORDS
+                      ? '#d97706'
+                      : descWordCount > MAX_DESC_WORDS
+                        ? 'var(--danger-color)'
+                        : '#059669'
+                }}>
+                  {descWordCount === 0
+                    ? `Write between ${MIN_DESC_WORDS} and ${MAX_DESC_WORDS} words.`
+                    : descWordCount < MIN_DESC_WORDS
+                      ? `Add ${MIN_DESC_WORDS - descWordCount} more word${MIN_DESC_WORDS - descWordCount === 1 ? '' : 's'} (minimum ${MIN_DESC_WORDS}).`
+                      : descWordCount > MAX_DESC_WORDS
+                        ? `Too long — please keep within ${MAX_DESC_WORDS} words.`
+                        : `✔ Good description (${descWordCount} words).`}
+                </span>
+                <span style={{
+                  color: descWordCount > MAX_DESC_WORDS ? 'var(--danger-color)' : 'var(--text-medium)',
+                  whiteSpace: 'nowrap'
+                }}>
+                  {descWordCount} / {MAX_DESC_WORDS} words
+                </span>
+              </div>
             </div>
 
             <div className="form-group">
@@ -568,7 +605,7 @@ export default function ReportItem() {
               <button onClick={() => setStep(1)} className="btn btn-outline">
                 <ArrowLeft size={16} /> Back
               </button>
-              <button onClick={() => setStep(3)} className="btn btn-primary" disabled={!description.trim() || !identifyingFeatures.trim()}>
+              <button onClick={() => setStep(3)} className="btn btn-primary" disabled={!isDescValid || !identifyingFeatures.trim()}>
                 Next Step <ArrowRight size={16} />
               </button>
             </div>
