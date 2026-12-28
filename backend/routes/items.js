@@ -47,8 +47,8 @@ router.post('/', authenticateToken, upload.array('image', 5), (req, res) => {
       organization_id
     } = req.body;
 
-    if (!type || !category || !name || !location_name || !latitude || !longitude || !lost_found_date || !lost_found_time) {
-      return res.status(400).json({ message: 'Missing required report fields.' });
+    if (!type || !category || !name || !identifying_features || !identifying_features.trim() || !location_name || !latitude || !longitude || !lost_found_date || !lost_found_time) {
+      return res.status(400).json({ message: 'Missing required report fields (including verification clues).' });
     }
 
     const itemsTable = db.table('items');

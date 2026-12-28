@@ -542,8 +542,8 @@ export default function ReportItem() {
             <div className="form-group">
               <label className="form-label">
                 {isLost
-                  ? 'Proof of Ownership Clues (Only you & the finder verify this)'
-                  : 'Hidden Verification Clues (Kept private from public feed)'}
+                  ? 'Proof of Ownership Clues (Only you & the finder verify this) *'
+                  : 'Hidden Verification Clues (Kept private from public feed) *'}
               </label>
               <input 
                 type="text" 
@@ -555,6 +555,7 @@ export default function ReportItem() {
                 }
                 value={identifyingFeatures}
                 onChange={(e) => setIdentifyingFeatures(e.target.value)}
+                required
               />
               <div style={{ fontSize: '0.75rem', color: 'var(--text-medium)', marginTop: '0.35rem' }}>
                 {isLost
@@ -567,7 +568,7 @@ export default function ReportItem() {
               <button onClick={() => setStep(1)} className="btn btn-outline">
                 <ArrowLeft size={16} /> Back
               </button>
-              <button onClick={() => setStep(3)} className="btn btn-primary" disabled={!description.trim()}>
+              <button onClick={() => setStep(3)} className="btn btn-primary" disabled={!description.trim() || !identifyingFeatures.trim()}>
                 Next Step <ArrowRight size={16} />
               </button>
             </div>
