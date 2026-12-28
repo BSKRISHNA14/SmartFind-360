@@ -31,7 +31,25 @@ export default function ReportItem() {
   const [lostFoundDate, setLostFoundDate] = useState(new Date().toISOString().split('T')[0]);
   const [lostFoundTime, setLostFoundTime] = useState('16:00');
 
+  const isLost = currentItemType === 'lost';
   const isDocOrCard = category === 'Documents' || category === 'Cards';
+
+  // Reset wizard cleanly when switching between Report Lost and Report Found
+  useEffect(() => {
+    setStep(1);
+    setCategory('Bags');
+    setName('');
+    setBrand('');
+    setColor('');
+    setDescription('');
+    setIdentifyingFeatures('');
+    setImageFiles([]);
+    setImagePreviews([]);
+    setLocationName('');
+    setMapFocusCoords(null);
+    setLocationSuggestions([]);
+    setGeoMessage('');
+  }, [currentItemType]);
 
   // Handle Multiple Photo Picker & Drag-and-Drop (max 5 images)
   const appendImageFiles = (fileList) => {
@@ -169,6 +187,33 @@ export default function ReportItem() {
 
   return (
     <div style={{ maxWidth: '800px', margin: '0 auto' }}>
+      {/* Report Mode Banner (Lost vs Found) */}
+      <div style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        flexWrap: 'wrap',
+        gap: '0.75rem',
+        padding: '0.9rem 1.25rem',
+        borderRadius: '12px',
+        marginBottom: '1.5rem',
+        backgroundColor: isLost ? '#fef2f2' : '#ecfdf5',
+        border: `1px solid ${isLost ? '#fecaca' : '#a7f3d0'}`
+      }}>
+        <div>
+          <h1 style={{ margin: 0, fontSize: '1.3rem', color: isLost ? '#b91c1c' : '#047857' }}>
+            {isLost ? 'Report Lost Item' : 'Report Found Item'}
+          </h1>
+          <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-medium)', marginTop: '0.15rem' }}>
+            {isLost
+              ? 'Share details and ownership proof so finders can match and return your item.'
+              : 'Share what you found while keeping secret verification clues private.'}
+          </p>
+        </div>
+        <span className={`badge ${isLost ? 'badge-danger' : 'badge-success'}`}>
+          {isLost ? 'Lost Report' : 'Found Report'}
+        </span>
+      </div>
       
       {/* Step Progress indicators (Frames 4-7) */}
       <div style={{
@@ -472,14 +517,22 @@ export default function ReportItem() {
         {/* ================= STEP 2: DESCRIPTION & DETAILS ================= */}
         {step === 2 && (
           <div>
-            <h2 style={{ marginBottom: '1.25rem' }}>Step 2: Description &amp; Details</h2>
+            <h2 style={{ marginBottom: '1.25rem' }}>
+              {isLost ? 'Step 2: How & What Was Lost' : 'Step 2: Found Item Condition & Clues'}
+            </h2>
 
             <div className="form-group">
-              <label className="form-label">Item Description *</label>
+              <label className="form-label">
+                {isLost ? 'Describe How You Lost It *' : 'Visible Description of Found Item *'}
+              </label>
               <textarea 
                 className="form-textarea" 
                 rows="4" 
-                placeholder="Describe how, where or when you lost/found the item. E.g. 'I lost my black backpack with a red keychain near the college library around 4 PM.'"
+                placeholder={
+                  isLost
+                    ? "e.g., I lost my black Nike backpack near the college library around 4 PM."
+                    : "e.g., Found a black Nike backpack near the library steps around 4:20 PM."
+                }
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 required
@@ -487,23 +540,34 @@ export default function ReportItem() {
             </div>
 
             <div className="form-group">
-              <label className="form-label">Special / Identifying Features</label>
+              <label className="form-label">
+                {isLost
+                  ? 'Proof of Ownership Clues (Only you & the finder verify this)'
+                  : 'Hidden Verification Clues (Kept private from public feed)'}
+              </label>
               <input 
                 type="text" 
                 className="form-input" 
-                placeholder="e.g., Red keychain on zipper, scratch on front" 
+                placeholder={
+                  isLost
+                    ? "e.g., Red keychain inside front pocket, name written inside, last 4 digits"
+                    : "e.g., What is inside, sticker color, keychain — hidden so only the real owner can name it"
+                }
                 value={identifyingFeatures}
                 onChange={(e) => setIdentifyingFeatures(e.target.value)}
               />
+              <div style={{ fontSize: '0.75rem', color: 'var(--text-medium)', marginTop: '0.35rem' }}>
+                {isLost
+                  ? 'Add details only the real owner knows to prove ownership when claiming.'
+                  : 'Other users cannot see this on the public Dashboard—only the true owner will know it.'}
+              </div>
             </div>
-
-
 
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
               <button onClick={() => setStep(1)} className="btn btn-outline">
                 <ArrowLeft size={16} /> Back
               </button>
-              <button onClick={() => setStep(3)} className="btn btn-primary" disabled={!description}>
+              <button onClick={() => setStep(3)} className="btn btn-primary" disabled={!description.trim()}>
                 Next Step <ArrowRight size={16} />
               </button>
             </div>
@@ -513,10 +577,14 @@ export default function ReportItem() {
         {/* ================= STEP 3: LOCATION & MAP ================= */}
         {step === 3 && (
           <div>
-            <h2 style={{ marginBottom: '1rem' }}>Step 3: Location, Time & Map</h2>
+            <h2 style={{ marginBottom: '1rem' }}>
+              {isLost ? 'Step 3: Where & When You Lost It' : 'Step 3: Where & When You Found It'}
+            </h2>
             
             <div className="form-group" style={{ position: 'relative' }}>
-              <label className="form-label">Location Name *</label>
+              <label className="form-label">
+                {isLost ? 'Where did you lose / last see it? *' : 'Where did you find it? *'}
+              </label>
               <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
                 <div style={{ position: 'relative', flex: '1 1 240px' }}>
                   <SearchIcon size={15} color="var(--text-light)" style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)' }} />
@@ -625,7 +693,9 @@ export default function ReportItem() {
                 />
               </div>
               <div className="form-group">
-                <label className="form-label">Approximate Time *</label>
+                <label className="form-label">
+                  {isLost ? 'Time Lost *' : 'Time Found *'}
+                </label>
                 <input 
                   type="time" 
                   className="form-input" 
@@ -650,7 +720,9 @@ export default function ReportItem() {
         {/* ================= STEP 4: REVIEW & SUBMIT ================= */}
         {step === 4 && (
           <div>
-            <h2 style={{ marginBottom: '1.5rem' }}>Step 4: Review Your Report</h2>
+            <h2 style={{ marginBottom: '1.5rem' }}>
+              {isLost ? 'Step 4: Review Lost Item Report' : 'Step 4: Review Found Item Report'}
+            </h2>
             
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', marginBottom: '2.5rem' }}>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', borderBottom: '1px solid var(--border-color)', paddingBottom: '0.75rem' }}>
@@ -689,7 +761,7 @@ export default function ReportItem() {
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', borderBottom: '1px solid var(--border-color)', paddingBottom: '0.75rem' }}>
                 <span style={{ fontWeight: 700, color: 'var(--text-medium)' }}>
-                  {currentItemType === 'lost' ? 'Date Lost & Time:' : 'Date Found & Time:'}
+                  {isLost ? 'Date Lost & Time:' : 'Date Found & Time:'}
                 </span>
                 <span>{lostFoundDate} at {lostFoundTime}</span>
               </div>
